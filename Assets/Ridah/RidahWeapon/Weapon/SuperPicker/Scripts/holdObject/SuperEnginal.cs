@@ -47,6 +47,8 @@ public class SuperEnginal : MonoBehaviour
     private int originalLayer; 
     private Quaternion rotOffset;
     const float pi = 3.141592653589793238f;
+    private bool ignoreLeftClickUntilReleased;
+    private bool targetAcquiredByCurrentPress;
 
     private void Awake()
     {
@@ -60,6 +62,25 @@ public class SuperEnginal : MonoBehaviour
             Destroy(gameObject);
         }
     }
+
+    private void OnEnable()
+    {
+        // A weapon can be enabled by the same click that selected it. Do not
+        // reinterpret that in-flight click as a pickup; wait for a fresh press.
+        ignoreLeftClickUntilReleased = true;
+    }
+
+    private void OnDisable()
+    {
+        // Discard a target acquired by the click that switched this weapon off.
+        // A normally held object remains held after the original click is released.
+        if (targetAcquiredByCurrentPress)
+            ReleaseTarget();
+
+        if (pa != null)
+            pa.lockView = false;
+    }
+
     void Start()
     {
         pcs = player.GetComponent<LZM>();
@@ -72,6 +93,14 @@ public class SuperEnginal : MonoBehaviour
  
     void HandleInput()
     {
+        if (ignoreLeftClickUntilReleased)
+        {
+            if (Input.GetMouseButton(0))
+                return;
+
+            ignoreLeftClickUntilReleased = false;
+        }
+
         if (Input.GetMouseButtonDown(0)&&!Input.GetMouseButton(1)) {
             if (target == null) {
                 RaycastHit hit;
@@ -85,6 +114,7 @@ public class SuperEnginal : MonoBehaviour
                         }
                         lerpStart = Time.time;
                         target = hit.transform;
+                        targetAcquiredByCurrentPress = true;
                         startDirectionOffset = (target.position - cameraFPS.transform.position).normalized - cameraFPS.transform.forward;
                         if (target.GetComponent<Rigidbody>() != null && target.tag != objTags[2])
                         {
@@ -107,30 +137,57 @@ public class SuperEnginal : MonoBehaviour
                 }
             } else if(target.tag != objTags[2])
             {
-                if (target.GetComponent<Rigidbody>() != null)
-                    target.GetComponent<Rigidbody>().isKinematic = false;
-                Physics.IgnoreCollision(target.GetComponent<Collider>(), player.GetComponent<Collider>(), false);
-                //target.GetComponent<Collider>().isTrigger = false;
-                //target.gameObject.layer = originalLayer;
-                
-                    Collider[] colliders = target.GetComponentsInChildren<Collider>();
-                    if (colliders != null)
-                    {
-                        foreach (var item in colliders)
-                        {
-                            item.enabled = true;
-                        }
-                    }
-                target = null;
+                ReleaseTarget();
             }
         }
         if (target!= null && (Input.GetMouseButtonUp(0))) {
             if(target.tag == objTags[2]|| target.tag == "Clicker")
-            { if (target.GetComponent<Outline>() != null)target.GetComponent<Outline>().enabled = false;
-                target.gameObject.layer = originalLayer; target = null; }  
+                ReleaseTarget();
         }
+        if (Input.GetMouseButtonUp(0))
+            targetAcquiredByCurrentPress = false;
         if (Input.GetMouseButton(1) && target != null && target.tag != objTags[2]) {RotateObj();} else if (target != null) { pa.lockView = false;}
         if (Input.GetMouseButtonUp(1) && target != null && target.tag != objTags[2]) {originalYRotation = target.localEulerAngles.y - cameraFPS.transform.localEulerAngles.y;}
+    }
+
+    private void ReleaseTarget()
+    {
+        if (target == null)
+        {
+            targetAcquiredByCurrentPress = false;
+            return;
+        }
+
+        if (target.tag == objTags[2] || target.tag == "Clicker")
+        {
+            Outline outline = target.GetComponent<Outline>();
+            if (outline != null)
+                outline.enabled = false;
+
+            target.gameObject.layer = originalLayer;
+        }
+        else
+        {
+            Rigidbody body = target.GetComponent<Rigidbody>();
+            if (body != null)
+                body.isKinematic = false;
+
+            Collider targetCollider = target.GetComponent<Collider>();
+            Collider playerCollider = player != null ? player.GetComponent<Collider>() : null;
+            if (targetCollider != null && playerCollider != null)
+                Physics.IgnoreCollision(targetCollider, playerCollider, false);
+
+            Collider[] colliders = target.GetComponentsInChildren<Collider>();
+            foreach (Collider item in colliders)
+            {
+                if (item != null)
+                    item.enabled = true;
+            }
+        }
+
+        target = null;
+        targetAcquiredByCurrentPress = false;
+        isLerping = false;
     }
 
     private float OutSine(float x) {

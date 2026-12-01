@@ -14,11 +14,16 @@ public class Tooltip : MonoBehaviour
 
     private Camera cameraFPS;
     private SuperEnginal superEnginal;
-    private bool haveOutline = false;
+    private Outline outlinedObject;
     private GameObject target;
     void Start() {
         superEnginal = GetComponent<SuperEnginal>();
         cameraFPS = GetComponent<SuperEnginal>().cameraFPS;
+    }
+
+    private void OnDisable()
+    {
+        TooltipCleanUp();
     }
 
     void Update() {
@@ -31,6 +36,7 @@ public class Tooltip : MonoBehaviour
                     Outline OutLine = superEnginal.target.GetComponent<Outline>();
                     OutLine.OutlineColor = sp.holdColor;
                     OutLine.enabled = true;
+                    outlinedObject = OutLine;
                 }
             }
             if (superEnginal.target.tag != "Clicker")
@@ -52,11 +58,11 @@ public class Tooltip : MonoBehaviour
                     if (sp != null)//change!!!!!!
                     {
                         Outline OutLine = target.GetComponent<Outline>();
-                        haveOutline = sp.outline && OutLine != null;
-                        if (haveOutline)
+                        if (sp.outline && OutLine != null)
                         {
                             OutLine.OutlineColor = sp.pointedColor;
                             OutLine.enabled = true;
+                            outlinedObject = OutLine;
                         }
                         cursorDefault.GetComponent<CanvasGroup>().alpha = 0;
                         tooptipText.GetComponent<Text>().text = sp.objectName;
@@ -72,18 +78,21 @@ public class Tooltip : MonoBehaviour
     }
     void TooltipCleanUp()
     {
-        if (target != null && haveOutline)
+        if (outlinedObject != null)
         {
-            target.GetComponent<Outline>().enabled = false;
-            haveOutline = false;
+            outlinedObject.enabled = false;
+            outlinedObject = null;
         }
-        tooptipText.GetComponent<CanvasGroup>().alpha = 0;
-        cursorDefault.GetComponent<CanvasGroup>().alpha = 1;
-        cursorHand.GetComponent<CanvasGroup>().alpha = 0;
-        handGrabbed.GetComponent<CanvasGroup>().alpha = 0;
-        handGrabbed.SetActive(false);
-        cursorFinger.GetComponent<CanvasGroup>().alpha = 0;
-        fingerGrabbed.GetComponent<CanvasGroup>().alpha = 0;
+        if (tooptipText != null) tooptipText.GetComponent<CanvasGroup>().alpha = 0;
+        if (cursorDefault != null) cursorDefault.GetComponent<CanvasGroup>().alpha = 1;
+        if (cursorHand != null) cursorHand.GetComponent<CanvasGroup>().alpha = 0;
+        if (handGrabbed != null)
+        {
+            handGrabbed.GetComponent<CanvasGroup>().alpha = 0;
+            handGrabbed.SetActive(false);
+        }
+        if (cursorFinger != null) cursorFinger.GetComponent<CanvasGroup>().alpha = 0;
+        if (fingerGrabbed != null) fingerGrabbed.GetComponent<CanvasGroup>().alpha = 0;
         target = null;
     }
 }
