@@ -9,7 +9,8 @@ EditorBuildSettings:
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   - enabled: 1
-    path: Assets/Ridah/RidahTest/Test1.unity
+    path: Assets/Ridah/RidahRendering/PostProcessing/Test/Test1.unity
     guid: d329aea5a5d65854eb7ab5b47de541a7
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings: {fileID: 11400000, guid: 10f2b3ca4e34d684da425bb1bc508455, type: 2}
