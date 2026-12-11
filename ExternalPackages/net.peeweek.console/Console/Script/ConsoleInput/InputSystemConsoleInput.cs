@@ -7,7 +7,7 @@ namespace ConsoleUtility
 {
     public class InputSystemConsoleInput : ConsoleInput
     { 
-        public Key ToggleKey = Key.Backslash;
+        public Key ToggleKey = Key.Backquote;
         public Key CycleViewKey = Key.Tab;
         public Key PreviousCommandKey = Key.UpArrow;
         public Key NextCommandKey = Key.DownArrow;

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1018bc1ad9f587f46a4f0f60a61140d0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  ToggleKey: 10
+  ToggleKey: 4
   CycleViewKey: 3
   PreviousCommandKey: 63
   NextCommandKey: 64
