@@ -1,6 +1,6 @@
 # LUO · GOKZ Unity 开发日志
 
-> 最近更新：2026-11-25
+> 最近更新：2026-12-11
 > 项目：`E:\Ridah\Unity\Projects\LUO`
 > 用途：给后续开发者/AI快速交接当前事实和下一步。只记录会影响工作的决定与变化，不重复堆叠运动公式和逐 tick 审计过程。
 
@@ -79,6 +79,23 @@
 - 物体出口搜索失败时拒绝传送；恢复上一帧入口侧姿态后，沿入口门法线把完整物体 bounds 移回入口平面外，并检查入口侧碰撞。动态 Rigidbody 恢复原速度并移除继续进入入口门的法向分量。避免把物体留在出口穿透位置，也不在失败时任意方向推开。
 - 本次失败回退修正尚未通过 Unity Play Mode 运行验证；不要记为已完成运行时验证。
 
+## 控制台接入与输入焦点（2026-12-11）
+
+- Runtime Console 使用 `ExternalPackages/net.peeweek.console` 本地 UPM 包；GOKZ 命令适配器位于 `Assets/Ridah/RidahPlayer/Movement/GokzConsoleCommand.cs`。`~` 用于开关控制台。
+- 包原有 `pause` 别名映射到 `time pause`，与 GOKZ 的直接 `pause` 别名冲突并导致命令注册中断。GOKZ 暂停用 `gokz pause`；不要注册另一个全局 `pause` 别名。
+- 打开控制台时，`LZM` 通过 `Console.onConsoleToggle` 暂停当前启用的 `PlayerInput` Action Map、清空缓存输入；移动测试键、视角、武器、传送门放置、拾取、交互和涂鸦输入都检查控制台焦点。关闭时只恢复打开前处于启用状态的 Action Map。相关实现尚未进入 Play Mode 验证。
+- `Console.OnDisable/ClearViews` 对部分初始化失败后可能缺失的静态数据/Console 实例增加空引用保护，避免把注册错误再引出一个清理阶段 NullReferenceException。
+- `SourceMovementCore.TryGetShallowStartSolidNormal` 现在只对 Unity 支持 `ClosestPoint` 的原始碰撞体类型调用该 API；非凸 MeshCollider 跳过该特殊法线修正，继续走现有 mesh 平面法线处理，避免 `Physics.ClosestPoint` runtime error。尚未运行验证。
+- `Logs/Editor.log` 还记录有 Visual Scripting `Unable to find type: 'Main'` 的序列化错误；目前没有定位到对应的项目资源，不能将其归因于控制台。
+- 本轮控制台、输入隔离及错误保护改动只保留在本地工作区，未经用户对当前任务明确要求不得提交或推送。
+
+## 项目代码导航 MCP（2026-12-11）
+
+- `Tools/LUOProjectMCP/server.py` 是本项目只读 MCP 服务，使用 Python 标准库；功能别名在同目录 `feature_aliases.json`。工具包括 `find_feature`、`search_code`、`find_console_commands`、`trace_symbol`、`find_asset_references`、`read_source`、`get_working_tree` 和控制台命令模板生成。
+- 新电脑克隆后运行 `powershell -ExecutionPolicy Bypass -File Tools/LUOProjectMCP/setup.ps1`，它会根据当前路径生成本机 Codex MCP 配置；要求 Python 3.9+，Unity CLI 为可选的 Editor 实时操作层。
+- Unity Editor 的场景、组件和 Console 状态通过 Unity CLI MCP 查询；代码/资源静态索引通过 `luo_project` 查询。项目本地 `.codex/config.toml` 包含本机启动配置，由 `.gitignore` 排除，不上传。
+- 新增功能或命令时，命令本身使用现有 `AutoRegisterConsoleCommand` / `ConsoleCommandCatalog` 机制；需要中文自然语言检索时，把中英文叫法和关键类型补入 `feature_aliases.json`。项目 MCP 只读，不提供暂存、提交或推送操作。
+
 ## 当前工作状态
 
 - 交接时先用 `git status --short` 确认工作区状态；不要重置、覆盖或清理用户未授权处理的改动。
@@ -92,4 +109,5 @@
 3. 不改用户没有要求的功能，不清理工作区里的无关文件。
 4. 使用 Unity CLI 检查/处理项目；不擅自控制桌面、重启 Unity/电脑、运行游戏或测试。用户明确要求后再做相应操作。
 5. 日志只维护简洁的当前结论、实际变更、验证结果和仍需处理的具体事项；历史过程不再按每个小函数重复罗列。
-
+6. **GitHub 上传范围遵循仓库根目录 `.gitignore` 的白名单**：保留 `.gitignore`、`.gitattributes`、`Tools/AI_HANDOFF_GOKZ_UNITY_LUO.md`、`Assets/Ridah/`（含 `Assets/Ridah.meta`）、整个 `ExternalPackages/`、`Packages/`、`ProjectSettings/` 和项目导航工具 `Tools/LUOProjectMCP/`。`Assets/` 当前只纳入 `Ridah/`，不要把白名单误读成整个 `Assets/`。`Packages/manifest.json` 通过 `file:../ExternalPackages/...` 引用本地包，因此 `ExternalPackages/` 是项目依赖和 GitHub 上传范围的一部分。按项目需要修改其中内容属于项目内修改，不是项目外改动；不得因目录名含 `External` 就回避修改、排除上传或把它当成无关文件。Unity 生成的 `Library/`、`Temp/`、`Logs/`、`Obj/`、`UserSettings/`、构建目录等按 `.gitignore` 排除。根目录 `ThirdParty/` 是本地源码参考快照，不在 GitHub 上传白名单中。
+7. 除非用户在**当前任务**明确要求 `commit` 或 `push`，只保留本地改动；旧任务的提交/推送授权不跨任务沿用。

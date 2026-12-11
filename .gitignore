@@ -2,7 +2,6 @@
 /*
 !/.gitignore
 !/.gitattributes
-!/AI_HANDOFF_GOKZ_UNITY_LUO.md
 !/Assets/
 /Assets/*
 !/Assets/Ridah.meta
@@ -15,6 +14,10 @@
 !/Packages/**
 !/ProjectSettings/
 !/ProjectSettings/**
+!/Tools/
+!/Tools/**
+/Tools/LUOProjectMCP/__pycache__/
+*.py[cod]
 
 # Unity/editor/generated content
 **/Library/
