@@ -117,7 +117,7 @@ namespace RidahFPS.Controllers
         {
             ResolvePlayer();
             if (runState == GokzRunState.Running)
-                runTime += SourceMovementCore.TickInterval;
+                runTime += SourceMovementCore.EffectiveTickInterval;
         }
 
         public void SetMode(GokzMode newMode)

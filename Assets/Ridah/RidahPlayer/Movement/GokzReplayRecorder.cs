@@ -59,7 +59,7 @@ namespace RidahFPS.Controllers
             {
                 CurrentClip.frames.Add(new GokzReplayFrame
                 {
-                    time = CurrentClip.frames.Count * SourceMovementCore.TickInterval,
+                    time = CurrentClip.frames.Count * SourceMovementCore.EffectiveTickInterval,
                     position = player.transform.position,
                     rotation = player.transform.rotation,
                     velocity = player.MoveData.Velocity,

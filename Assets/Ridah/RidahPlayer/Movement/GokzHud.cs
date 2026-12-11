@@ -43,6 +43,8 @@ namespace RidahFPS.Controllers
         private float _nextLookupTime;
         private float _jumpStatsVisibleUntil;
         private string _jumpStatsLine;
+        private string _jumpStatsStrafeLines;
+        private int _jumpStatsDetailLineCount;
         private float _commandFeedbackUntil;
         private string _commandFeedback;
         private int _lastJumpCount = -1;
@@ -100,8 +102,7 @@ namespace RidahFPS.Controllers
                 _showDuckString = player.GokzJumpCount > 0 && player.GokzLastJumpWasDuck;
             }
 
-            if (jumpStatsText != null && Time.unscaledTime >= _jumpStatsVisibleUntil)
-                jumpStatsText.gameObject.SetActive(false);
+            RefreshJumpStatsText();
 
             UpdateHudText();
         }
@@ -212,9 +213,18 @@ namespace RidahFPS.Controllers
                 infoPanelText.gameObject.SetActive(showPanel);
                 if (showPanel)
                 {
-                    string info = timerString + "\nSpeed: " + speedString + " u/s";
-                    if (!grounded)
-                        info += "\n(" + takeoffString + ")" + (_showDuckString ? " <color=#71EEB8>C</color>" : string.Empty);
+                    string info = timerString;
+                    bool showSpeedNow = _profile == null || _profile.SpeedText;
+                    if (showSpeedNow)
+                    {
+                        info += "\nSpeed: " + speedString + " u/s";
+                        if (!grounded)
+                            info += "\n(" + takeoffString + ")" + (_showDuckString ? " <color=#71EEB8>C</color>" : string.Empty);
+                    }
+                    else if (!grounded && _showDuckString)
+                    {
+                        info += "\n<color=#71EEB8>C</color>";
+                    }
                     if (showKeysNow)
                         info += "\n" + FormatKeys();
                     if (!string.IsNullOrEmpty(_commandFeedback) && Time.unscaledTime < _commandFeedbackUntil)
@@ -225,7 +235,9 @@ namespace RidahFPS.Controllers
 
             if (speedText != null)
             {
-                bool showSpeed = _profile == null ? showBottomSpeed : _profile.SpeedText;
+                bool showSpeed = _profile == null
+                    ? showBottomSpeed
+                    : _profile.SpeedText && !_profile.CenterPanel;
                 speedText.gameObject.SetActive(showSpeed);
                 if (showSpeed)
                 {
@@ -282,11 +294,13 @@ namespace RidahFPS.Controllers
 
         private void OnJumpCompleted(GokzJumpResult result)
         {
-            if (GokzProfile.Instance != null && !GokzProfile.Instance.JumpstatsEnabled)
+            if (_profile == null)
+                _profile = GokzProfile.Instance;
+            if (_profile != null && !_profile.JumpstatsEnabled)
                 return;
 
-            StringBuilder report = new StringBuilder(256);
-            report.AppendFormat(
+            StringBuilder summary = new StringBuilder(256);
+            summary.AppendFormat(
                 CultureInfo.InvariantCulture,
                 "{0} | {1:0.0} HU | {2} | {3} strafes | Sync {4:0}% | Pre {5:0} / Max {6:0} HU/s | {7:0.00}s",
                 result.type,
@@ -298,37 +312,56 @@ namespace RidahFPS.Controllers
                 result.maxSpeed,
                 result.airtime);
 
+            StringBuilder strafeLines = new StringBuilder(192);
             GokzStrafeResult[] strafes = result.strafeStats;
             if (strafes != null)
             {
                 for (int i = 0; i < strafes.Length; i += 3)
                 {
-                    report.AppendLine();
-                    AppendStrafe(report, i, strafes[i]);
+                    strafeLines.AppendLine();
+                    AppendStrafe(strafeLines, i, strafes[i]);
                     if (i + 1 < strafes.Length)
                     {
-                        report.Append("   |   ");
-                        AppendStrafe(report, i + 1, strafes[i + 1]);
+                        strafeLines.Append("   |   ");
+                        AppendStrafe(strafeLines, i + 1, strafes[i + 1]);
                     }
                     if (i + 2 < strafes.Length)
                     {
-                        report.Append("   |   ");
-                        AppendStrafe(report, i + 2, strafes[i + 2]);
+                        strafeLines.Append("   |   ");
+                        AppendStrafe(strafeLines, i + 2, strafes[i + 2]);
                     }
                 }
             }
 
-            _jumpStatsLine = report.ToString();
+            _jumpStatsLine = summary.ToString();
+            _jumpStatsStrafeLines = strafeLines.ToString();
+            _jumpStatsDetailLineCount = strafes == null ? 0 : (strafes.Length + 2) / 3;
             _jumpStatsVisibleUntil = Time.unscaledTime + 6f;
-            if (jumpStatsText != null)
-            {
-                jumpStatsText.text = _jumpStatsLine;
-                int lineCount = 1 + (strafes == null ? 0 : (strafes.Length + 2) / 3);
-                RectTransform rect = jumpStatsText.rectTransform;
-                rect.sizeDelta = new Vector2(1200f, Mathf.Clamp(32f + lineCount * 25f, 65f,
-                    Mathf.Max(350f, Screen.height - 80f)));
-                jumpStatsText.gameObject.SetActive(true);
-            }
+            RefreshJumpStatsText();
+        }
+
+        private void RefreshJumpStatsText()
+        {
+            if (jumpStatsText == null)
+                return;
+
+            bool jumpstatsEnabled = _profile == null || _profile.JumpstatsEnabled;
+            bool visible = jumpstatsEnabled && Time.unscaledTime < _jumpStatsVisibleUntil &&
+                !string.IsNullOrEmpty(_jumpStatsLine);
+            jumpStatsText.gameObject.SetActive(visible);
+            if (!visible)
+                return;
+
+            bool showStrafeStats = _profile == null || _profile.ShowStrafeStats;
+            string displayText = _jumpStatsLine + (showStrafeStats ? _jumpStatsStrafeLines : string.Empty);
+            if (jumpStatsText.text == displayText)
+                return;
+
+            jumpStatsText.text = displayText;
+            int lineCount = 1 + (showStrafeStats ? _jumpStatsDetailLineCount : 0);
+            RectTransform rect = jumpStatsText.rectTransform;
+            rect.sizeDelta = new Vector2(1200f, Mathf.Clamp(32f + lineCount * 25f, 65f,
+                Mathf.Max(350f, Screen.height - 80f)));
         }
 
         private static void AppendStrafe(StringBuilder report, int index, GokzStrafeResult strafe)

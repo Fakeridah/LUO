@@ -13,18 +13,30 @@ namespace RidahFPS.Controllers
     {
         private static readonly string[] DirectAliases =
         {
-            "start", "stop", "pause", "resume",
+            // The console package already owns the global "pause" alias for "time pause".
+            // Keep GOKZ pause available as "gokz pause" to avoid duplicate alias registration.
+            "start", "stop", "resume",
             "cp", "checkpoint", "tp", "teleport", "prev", "next", "undo",
             "saveloc", "loadloc", "measure1", "measure2", "measure",
-            "mode", "replay", "paint", "sm_paint", "sm_paintoptions"
+            "mode", "replay", "paint", "sm_paint", "sm_paintoptions",
+            "speed", "sm_speed", "options", "sm_options", "jso", "sm_jso"
         };
 
         private const string HelpText =
-            "GOKZ commands: start, stop, pause, resume, cp/checkpoint, tp/teleport, " +
+            "GOKZ commands: start, stop, gokz pause, resume, cp/checkpoint, tp/teleport, " +
             "prev, next, undo, saveloc, loadloc, measure1, measure2, measure, " +
             "mode <vanilla|simplekz|kztimer>, replay <start|stop|save>, " +
-            "paint [options|color <name>|size <small|medium|big>|clear]. " +
-            "Prefix a command with 'gokz' or use its direct name.";
+            "paint [options|color <name>|size <small|medium|big>|clear], " +
+            "\nHUD display commands:\n" +
+            "sm_speed [on|off|toggle]: toggle GOKZ speed and takeoff speed.\n" +
+            "sm_options keys [on|off|toggle]: toggle movement key indicators.\n" +
+            "sm_options deadstrafe [on|off|toggle]: toggle the deadstrafe speed color.\n" +
+            "sm_options jumpstats [on|off|toggle]: toggle the GOKZ jumpstats display.\n" +
+            "sm_options strafe [on|off|toggle]: toggle per-strafe detail rows.\n" +
+            "sm_jso jumpstats [on|off|toggle]: toggle the GOKZ jumpstats display.\n" +
+            "sm_jso strafe [on|off|toggle]: toggle per-strafe detail rows.\n" +
+            "Prefix a command with 'gokz' or use its direct name where available.\n" +
+            "Use 'gokz pause' for the GOKZ timer; 'pause' belongs to the console time command.";
 
         public string name => "gokz";
         public string summary => "Runs local GOKZ timer, checkpoint, movement and replay commands.";

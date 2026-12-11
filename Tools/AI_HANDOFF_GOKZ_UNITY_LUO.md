@@ -81,13 +81,9 @@
 
 ## 控制台接入与输入焦点（2026-12-11）
 
-- Runtime Console 使用 `ExternalPackages/net.peeweek.console` 本地 UPM 包；GOKZ 命令适配器位于 `Assets/Ridah/RidahPlayer/Movement/GokzConsoleCommand.cs`。`~` 用于开关控制台。
-- 包原有 `pause` 别名映射到 `time pause`，与 GOKZ 的直接 `pause` 别名冲突并导致命令注册中断。GOKZ 暂停用 `gokz pause`；不要注册另一个全局 `pause` 别名。
-- 打开控制台时，`LZM` 通过 `Console.onConsoleToggle` 暂停当前启用的 `PlayerInput` Action Map、清空缓存输入；移动测试键、视角、武器、传送门放置、拾取、交互和涂鸦输入都检查控制台焦点。关闭时只恢复打开前处于启用状态的 Action Map。相关实现尚未进入 Play Mode 验证。
-- `Console.OnDisable/ClearViews` 对部分初始化失败后可能缺失的静态数据/Console 实例增加空引用保护，避免把注册错误再引出一个清理阶段 NullReferenceException。
-- `SourceMovementCore.TryGetShallowStartSolidNormal` 现在只对 Unity 支持 `ClosestPoint` 的原始碰撞体类型调用该 API；非凸 MeshCollider 跳过该特殊法线修正，继续走现有 mesh 平面法线处理，避免 `Physics.ClosestPoint` runtime error。尚未运行验证。
-- `Logs/Editor.log` 还记录有 Visual Scripting `Unable to find type: 'Main'` 的序列化错误；目前没有定位到对应的项目资源，不能将其归因于控制台。
-- 本轮控制台、输入隔离及错误保护改动只保留在本地工作区，未经用户对当前任务明确要求不得提交或推送。
+- Runtime Console 使用 `ExternalPackages/net.peeweek.console`；GOKZ 命令通过 `GokzConsoleCommand` 接入，按 `~` 开关。命令名、别名和功能说明集中在可搜索的命令目录中，日志不重复列出逐条命令。
+- 控制台打开时暂停玩家输入并清空缓存按键，关闭时按打开前状态恢复；Console 清理路径也增加了初始化失败时的空引用保护。全局 `pause` 与包内已有命令冲突，GOKZ 暂停使用带命名空间的命令。
+- Unity 脚本编译通过；上述输入焦点和清理路径尚未在 Play Mode 验证。改动仅在本地工作区，未提交或推送。
 
 ## 项目代码导航 MCP（2026-12-11）
 

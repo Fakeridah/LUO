@@ -14,6 +14,7 @@ namespace RidahFPS.Controllers
     public class LZM : MonoBehaviour, IGokzMovementPlayer
     {
         public static LZM Player { get; private set; }
+        public static bool ConsoleInputBlocked { get; private set; }
 
         [Header("Weapon")]
         public WeaponController[] weapon;
@@ -77,6 +78,7 @@ namespace RidahFPS.Controllers
         private bool _gokzJumpHeld;
         private bool _gokzCrouching;
         private bool _gokzSprinting;
+        private bool _reactivatePlayerInputWhenConsoleCloses;
         private readonly List<Collider> _triggers = new List<Collider>();
         private float _lastGokzViewYaw;
         private bool _hasGokzViewYaw;
@@ -116,7 +118,15 @@ namespace RidahFPS.Controllers
             portablePlayer = GetComponent<PortablePlayer>();
             gokzFeatures = GetComponent<GokzPlayerFeatures>();
             _movement.EnableSourceCollision(this);
-            Time.fixedDeltaTime = SourceMovementCore.TickInterval;
+            Time.fixedDeltaTime = SourceMovementCore.EffectiveTickInterval;
+        }
+
+        private void OnEnable()
+        {
+            ConsoleInputBlocked = ConsoleUtility.Console.IsVisible;
+            ConsoleUtility.Console.onConsoleToggle += HandleConsoleToggle;
+            if (ConsoleInputBlocked)
+                HandleConsoleToggle(true);
         }
 
         private void Start()
@@ -137,19 +147,22 @@ namespace RidahFPS.Controllers
 
         private void FixedUpdate()
         {
-            if (!Mathf.Approximately(Time.fixedDeltaTime, SourceMovementCore.TickInterval))
-                Time.fixedDeltaTime = SourceMovementCore.TickInterval;
+            if (!Mathf.Approximately(Time.fixedDeltaTime, SourceMovementCore.EffectiveTickInterval))
+                Time.fixedDeltaTime = SourceMovementCore.EffectiveTickInterval;
 
-            foreach (WeaponController weaponController in weapon)
+            if (!ConsoleInputBlocked)
             {
-                if (weaponController != null && weaponController.isActiveAndEnabled)
-                    weaponController.UpdateWeapon();
+                foreach (WeaponController weaponController in weapon)
+                {
+                    if (weaponController != null && weaponController.isActiveAndEnabled)
+                        weaponController.UpdateWeapon();
+                }
             }
 
             UpdateMovement();
             if (playerAiming != null)
                 playerAiming.AdvancePortalEyeOffset(
-                    SourceMovementCore.TickInterval);
+                    SourceMovementCore.EffectiveTickInterval);
             UpdateGravityEFX();
             UpdateFollowing();
             UpdateResetPos();
@@ -158,8 +171,63 @@ namespace RidahFPS.Controllers
 
         private void OnDisable()
         {
+            ConsoleUtility.Console.onConsoleToggle -= HandleConsoleToggle;
+            if (ConsoleInputBlocked)
+            {
+                if (_reactivatePlayerInputWhenConsoleCloses && playerInput != null &&
+                    playerInput.isActiveAndEnabled)
+                {
+                    playerInput.ActivateInput();
+                }
+                _reactivatePlayerInputWhenConsoleCloses = false;
+            }
+
             DisableInput();
             _movement.DisableSourceCollision(this);
+        }
+
+        private void HandleConsoleToggle(bool visible)
+        {
+            ConsoleInputBlocked = visible;
+            if (playerInput == null)
+                playerInput = GetComponent<PlayerInput>();
+
+            if (visible)
+            {
+                _reactivatePlayerInputWhenConsoleCloses = playerInput != null &&
+                    playerInput.inputIsActive;
+                if (_reactivatePlayerInputWhenConsoleCloses)
+                    playerInput.DeactivateInput();
+            }
+            else
+            {
+                if (_reactivatePlayerInputWhenConsoleCloses && playerInput != null &&
+                    playerInput.isActiveAndEnabled)
+                {
+                    playerInput.ActivateInput();
+                }
+                _reactivatePlayerInputWhenConsoleCloses = false;
+            }
+
+            ClearCachedPlayerInput();
+            Input.ResetInputAxes();
+        }
+
+        private void ClearCachedPlayerInput()
+        {
+            _gokzVerticalAxis = 0f;
+            _gokzHorizontalAxis = 0f;
+            _gokzForwardMove = 0f;
+            _gokzSideMove = 0f;
+            _gokzMoveLeft = false;
+            _gokzMoveRight = false;
+            _gokzMoveForward = false;
+            _gokzMoveBack = false;
+            _gokzJumpHeld = false;
+            _gokzCrouching = false;
+            _gokzSprinting = false;
+            _queuedGokzJump = false;
+            _moveData.ViewYawDelta = 0f;
         }
 
         private void TransformInit()
@@ -284,13 +352,9 @@ namespace RidahFPS.Controllers
 
         private void UpdateSpeedText()
         {
-            if (GokzHud.Active != null)
-                return;
-
             SpeedDisplay = GameOption.Get<GraphicOption>().displaySpeed;
             if (SpeedDisplay && SpeedText != null)
             {
-                SpeedText.fontSize = (int)(GameOption.Get<GraphicOption>().speedFontSize * 150);
                 SpeedText.gameObject.SetActive(true);
                 float displaySpeed = new Vector2(_moveData.Velocity.x, _moveData.Velocity.z).magnitude;
                 displaySpeed *= SourceMovementCore.HammerUnitsPerUnityUnit;
@@ -304,6 +368,9 @@ namespace RidahFPS.Controllers
 
         private void UpdateTestBinds()
         {
+            if (ConsoleInputBlocked)
+                return;
+
             if (Input.GetKeyDown(KeyCode.R) && ResetEnabled)
             {
                 _moveData.Velocity = Vector3.zero;
@@ -339,6 +406,12 @@ namespace RidahFPS.Controllers
 
         private void UpdateMoveData()
         {
+            if (ConsoleInputBlocked)
+            {
+                ClearCachedPlayerInput();
+                return;
+            }
+
             if (playerInput == null)
                 return;
 

@@ -247,6 +247,12 @@ namespace RidahFPS.Controllers
 
             string[] args = commandLine.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
             string command = args[0].ToLowerInvariant().TrimStart('/');
+            if (command == "speed" || command == "sm_speed")
+                return ExecuteSpeedDisplayCommand(args);
+            if (command == "options" || command == "sm_options")
+                return ExecuteHudOptionsCommand(args);
+            if (command == "jso" || command == "sm_jso")
+                return ExecuteJumpstatsOptionsCommand(args);
             if (command == "+paint" || command == "-paint" || command == "sm_paint" ||
                 command == "sm_paintoptions" || command == "paint")
                 return ExecutePaintCommand(command, args);
@@ -282,6 +288,137 @@ namespace RidahFPS.Controllers
                 case "replay": return ExecuteReplayCommand(args);
                 default: return CommandFail("unknown command: " + command);
             }
+        }
+
+        private bool ExecuteSpeedDisplayCommand(string[] args)
+        {
+            GokzProfile profile = GokzProfile.Instance;
+            if (profile == null)
+                return CommandFail("GOKZ profile unavailable");
+            if (args.Length > 2)
+                return CommandFail("usage: sm_speed [on|off|toggle]");
+
+            bool enabled = !profile.SpeedText;
+            if (args.Length > 1 && !TryParseHudToggle(args[1], profile.SpeedText, out enabled))
+                return CommandFail("usage: sm_speed [on|off|toggle]");
+
+            profile.SetSpeedText(enabled);
+            return CommandSucceed("speed display " + (enabled ? "enabled" : "disabled"));
+        }
+
+        private bool ExecuteHudOptionsCommand(string[] args)
+        {
+            GokzProfile profile = GokzProfile.Instance;
+            if (profile == null)
+                return CommandFail("GOKZ profile unavailable");
+            if (args.Length > 3)
+                return CommandFail("usage: sm_options <speed|keys|deadstrafe|jumpstats|strafe> [on|off|toggle]");
+
+            if (args.Length < 2)
+            {
+                return CommandSucceed(
+                    "HUD: speed=" + ToggleLabel(profile.SpeedText) +
+                    ", keys=" + ToggleLabel(profile.ShowKeys) +
+                    ", deadstrafe=" + ToggleLabel(profile.DeadStrafe) +
+                    ", jumpstats=" + ToggleLabel(profile.JumpstatsEnabled) +
+                    ", strafe details=" + ToggleLabel(profile.ShowStrafeStats) +
+                    ". Use sm_options <speed|keys|deadstrafe|jumpstats|strafe> [on|off|toggle].");
+            }
+
+            string option = args[1].ToLowerInvariant();
+            bool current;
+            Action<bool> setValue;
+            switch (option)
+            {
+                case "speed":
+                case "speedtext":
+                    current = profile.SpeedText;
+                    setValue = profile.SetSpeedText;
+                    break;
+                case "keys":
+                case "showkeys":
+                    current = profile.ShowKeys;
+                    setValue = profile.SetShowKeys;
+                    break;
+                case "strafe":
+                case "strafes":
+                case "strafestats":
+                case "strafedetails":
+                    current = profile.ShowStrafeStats;
+                    setValue = profile.SetShowStrafeStats;
+                    break;
+                case "deadstrafe":
+                    current = profile.DeadStrafe;
+                    setValue = profile.SetDeadStrafe;
+                    break;
+                case "jumpstats":
+                case "js":
+                    current = profile.JumpstatsEnabled;
+                    setValue = profile.SetJumpstatsEnabled;
+                    break;
+                default:
+                    return CommandFail("usage: sm_options <speed|keys|deadstrafe|jumpstats|strafe> [on|off|toggle]");
+            }
+
+            bool enabled;
+            if (args.Length == 2 || string.Equals(args[2], "toggle", StringComparison.OrdinalIgnoreCase))
+                enabled = !current;
+            else if (!TryParseHudToggle(args[2], current, out enabled))
+                return CommandFail("value must be on, off or toggle");
+
+            setValue(enabled);
+            return CommandSucceed(option + " display " + (enabled ? "enabled" : "disabled"));
+        }
+
+        private bool ExecuteJumpstatsOptionsCommand(string[] args)
+        {
+            GokzProfile profile = GokzProfile.Instance;
+            if (profile == null)
+                return CommandFail("GOKZ profile unavailable");
+            if (args.Length > 3)
+                return CommandFail("usage: sm_jso [jumpstats|strafe] [on|off|toggle]");
+
+            if (args.Length < 2)
+                return CommandSucceed(
+                    "Jumpstats: " + ToggleLabel(profile.JumpstatsEnabled) +
+                    ", strafe details: " + ToggleLabel(profile.ShowStrafeStats) +
+                    ". Use sm_jso <jumpstats|strafe> [on|off|toggle].");
+
+            string[] optionArgs = { "sm_options", args[1] };
+            if (args.Length > 2)
+                optionArgs = new[] { "sm_options", args[1], args[2] };
+            return ExecuteHudOptionsCommand(optionArgs);
+        }
+
+        private static bool TryParseHudToggle(string value, bool current, out bool enabled)
+        {
+            switch ((value ?? string.Empty).ToLowerInvariant())
+            {
+                case "on":
+                case "always":
+                case "enabled":
+                case "true":
+                case "1":
+                    enabled = true;
+                    return true;
+                case "off":
+                case "disabled":
+                case "false":
+                case "0":
+                    enabled = false;
+                    return true;
+                case "toggle":
+                    enabled = !current;
+                    return true;
+                default:
+                    enabled = current;
+                    return false;
+            }
+        }
+
+        private static string ToggleLabel(bool enabled)
+        {
+            return enabled ? "on" : "off";
         }
 
         private bool ExecutePaintCommand(string command, string[] args)
@@ -334,6 +471,12 @@ namespace RidahFPS.Controllers
 
         private void PollPaintControls()
         {
+            if (LZM.ConsoleInputBlocked)
+            {
+                _paintActive = false;
+                return;
+            }
+
             if (!paintEnabled)
             {
                 _paintActive = false;
@@ -730,7 +873,7 @@ namespace RidahFPS.Controllers
                     takeoffSpeed = _takeoffSpeed,
                     maxSpeed = _maxSpeedHu,
                     landingSpeed = landingSpeed,
-                    airtime = _jumpTicks * SourceMovementCore.TickInterval,
+                    airtime = _jumpTicks * SourceMovementCore.EffectiveTickInterval,
                     distance = distance,
                     strafes = _strafes,
                     sync = _jumpTicks > 0 ? 100f * _syncTicks / _jumpTicks : 0f,
@@ -873,7 +1016,7 @@ namespace RidahFPS.Controllers
             if (Recording)
                 currentClip.frames.Add(new GokzReplayFrame
                 {
-                    time = currentClip.frames.Count * SourceMovementCore.TickInterval,
+                    time = currentClip.frames.Count * SourceMovementCore.EffectiveTickInterval,
                     position = player.transform.position,
                     rotation = player.transform.rotation,
                     velocity = player.MoveData.Velocity,

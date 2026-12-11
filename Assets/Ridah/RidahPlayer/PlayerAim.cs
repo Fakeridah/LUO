@@ -19,6 +19,16 @@ public class PlayerAim : MonoBehaviour
     }
     private void Update()
     {
+        if (LZM.ConsoleInputBlocked)
+        {
+            if (button != null && button.image != null)
+                button.image.color = button.colors.normalColor;
+            button = null;
+            buttonLag = false;
+            slider = null;
+            return;
+        }
+
         if (button != null) button.image.color = button.colors.normalColor;
         button = null;
         RaycastHit hit;

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -7,6 +7,7 @@ namespace ConsoleUtility
     [AutoRegisterConsoleCommand]
     public class TimeCommand : IConsoleCommand
     {
+        public static event System.Action LegacyTimeControlExecuted;
         public void Execute(string[] args)
         {
             int count = args.Length;
@@ -36,6 +37,7 @@ namespace ConsoleUtility
                             if (double.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale))
                             {
                                 Time.timeScale = (float)scale;
+                            LegacyTimeControlExecuted?.Invoke();
                                 Console.Log(name, "Set Time Scale to : " + scale);
                             }
                             else
@@ -48,6 +50,7 @@ namespace ConsoleUtility
                         if (count >= 1)
                         {
                             Time.timeScale = 0;
+                            LegacyTimeControlExecuted?.Invoke();
                             Console.Log(name, "Paused the Game");
                         }
                         break;
@@ -55,6 +58,7 @@ namespace ConsoleUtility
                         if (count >= 1)
                         {
                             Time.timeScale = 1;
+                            LegacyTimeControlExecuted?.Invoke();
                             Console.Log(name, "Un-paused the Game");
                         }
                         break;

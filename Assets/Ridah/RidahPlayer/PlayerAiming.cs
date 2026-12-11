@@ -84,6 +84,9 @@ namespace RidahFPS.Controllers {
 
 		private void Update()
 		{
+			if (LZM.ConsoleInputBlocked)
+				return;
+
 			sensitivityMultiplier = GameOption.Get<GraphicOption>().sensitivity * 3 + .1f;
 
 			//Unity wierd rotation

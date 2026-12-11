@@ -89,10 +89,17 @@ public class SuperEnginal : MonoBehaviour
         enabledLayer = (int)Mathf.Log(collisionMask, 2);
     }
     void Update() {HandleInput();}
-    void LateUpdate() {ResizeTarget();}
+    void LateUpdate()
+    {
+        if (!LZM.ConsoleInputBlocked)
+            ResizeTarget();
+    }
  
     void HandleInput()
     {
+        if (LZM.ConsoleInputBlocked)
+            return;
+
         if (ignoreLeftClickUntilReleased)
         {
             if (Input.GetMouseButton(0))

@@ -43,6 +43,8 @@ namespace ConsoleUtility
 
         public static event ConsoleDelegate onConsoleToggle;
         public delegate void ConsoleDelegate(bool visible);
+        public static bool IsVisible => s_Console != null && s_Console.bConsoleVisible;
+        public static event Func<IConsoleCommand, IConsoleCommand> onCommandRegistering;
 
         void OnEnable()
         {
@@ -67,8 +69,11 @@ namespace ConsoleUtility
             if (s_Console == null && s_ConsoleData == null)
                 return;
 
-            ClearViews();
-            s_ConsoleData.OnLogUpdated = null;
+            if (s_ConsoleData != null)
+            {
+                ClearViews();
+                s_ConsoleData.OnLogUpdated = null;
+            }
             s_Console = null;
             s_ConsoleData = null;
             Application.logMessageReceived -= HandleUnityLog;
@@ -285,12 +290,20 @@ namespace ConsoleUtility
 
         public static void ClearViews()
         {
-            s_Console.SetView(-1);
+            if (s_ConsoleData == null)
+                return;
 
-            foreach (var view in s_ConsoleData.views)
-                view.OnDestroy();
+            if (s_Console != null)
+                s_Console.SetView(-1);
 
-            s_ConsoleData.views.Clear();
+            if (s_ConsoleData.views != null)
+            {
+                foreach (var view in s_ConsoleData.views)
+                    if (view != null)
+                        view.OnDestroy();
+
+                s_ConsoleData.views.Clear();
+            }
             Log("Views", $"Cleared All Views");
         }
 
@@ -649,6 +662,23 @@ namespace ConsoleUtility
 
         public static void AddCommand(IConsoleCommand command)
         {
+            if (onCommandRegistering != null)
+            {
+                foreach (Delegate callback in onCommandRegistering.GetInvocationList())
+                {
+                    try
+                    {
+                        IConsoleCommand configuredCommand = ((Func<IConsoleCommand, IConsoleCommand>)callback)(command);
+                        if (configuredCommand != null)
+                            command = configuredCommand;
+                    }
+                    catch (Exception exception)
+                    {
+                        Debug.LogException(exception);
+                    }
+                }
+            }
+
             // Add Command
             s_ConsoleData.commands.Add(command.name.ToUpper(), command);
 

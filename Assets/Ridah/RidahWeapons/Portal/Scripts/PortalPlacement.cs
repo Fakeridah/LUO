@@ -26,6 +26,9 @@ public class PortalPlacement : WeaponController
 
     private void Update()
     {
+        if (LZM.ConsoleInputBlocked)
+            return;
+
         if (portals == null || portals.Portals == null ||
             portals.Portals.Length < 2)
             return;

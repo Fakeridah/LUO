@@ -15,6 +15,7 @@ namespace RidahFPS.Controllers
     {
         public const int TickRate = 128;
         public const float TickInterval = 1f / TickRate;
+        public static float EffectiveTickInterval => GokzSmoothTimeScale.EffectiveTickInterval;
         public const float HammerUnitsPerUnityUnit = 52.4934383202f;
 
         private const float UnitScale = 1f / HammerUnitsPerUnityUnit;
@@ -353,7 +354,7 @@ namespace RidahFPS.Controllers
                 startPosition,
                 startVelocity,
                 startFinalVelocity,
-                TickInterval,
+                EffectiveTickInterval,
                 halfExtents,
                 out slidePosition,
                 out slideVelocity,
@@ -888,7 +889,7 @@ namespace RidahFPS.Controllers
                 startPosition,
                 startVelocity,
                 startFinalVelocity,
-                TickInterval,
+                EffectiveTickInterval,
                 halfExtents,
                 out downPosition,
                 out _,
@@ -941,7 +942,7 @@ namespace RidahFPS.Controllers
                 raisedPosition,
                 startVelocity,
                 startFinalVelocity,
-                TickInterval,
+                EffectiveTickInterval,
                 halfExtents,
                 out upPosition,
                 out _,
@@ -1307,6 +1308,16 @@ namespace RidahFPS.Controllers
                     _surfer.MoveData.playerTransform)))
                 return false;
 
+            // Unity only supports ClosestPoint for primitive colliders and
+            // convex meshes. Let the planar-mesh path below handle non-convex
+            // meshes instead of emitting a runtime error here.
+            if (!(collider is BoxCollider ||
+                  collider is SphereCollider ||
+                  collider is CapsuleCollider ||
+                  (collider is MeshCollider meshCollider &&
+                   meshCollider.convex)))
+                return false;
+
             // Only substitute the normal when the active collision hull and
             // this movement trace describe the same box.
             Vector3 hullScale = _sourceHullCollider.transform.lossyScale;
@@ -1365,7 +1376,7 @@ namespace RidahFPS.Controllers
                 : Vector3.zero;
             _tickStarted = false;
             _movementBlockedThisTick = false;
-            _elapsed += TickInterval;
+            _elapsed += EffectiveTickInterval;
             _movementTick++;
             // GOKZ's CanUnduck detour compares the landing command to the
             // immediately previous user command. Derive the same one-command
@@ -1726,7 +1737,7 @@ namespace RidahFPS.Controllers
                 ref portalVelocity,
                 wasGroundedBeforePortal,
                 GetGravityAcceleration(),
-                TickInterval,
+                EffectiveTickInterval,
                 out Quaternion portalRotation,
                 out bool forcePortalDuck,
                 out Portal entryPortal,
@@ -1981,7 +1992,7 @@ namespace RidahFPS.Controllers
         private void StartGravity()
         {
             float gravity = GetGravityAcceleration();
-            _surfer.MoveData.Velocity -= _movementUp * gravity * TickInterval * 0.5f;
+            _surfer.MoveData.Velocity -= _movementUp * gravity * EffectiveTickInterval * 0.5f;
 
             // CGameMovement::StartGravity applies one frame of the ground
             // entity's vertical base velocity to the player velocity, then
@@ -1991,7 +2002,7 @@ namespace RidahFPS.Controllers
             if (Mathf.Abs(baseVelocityUp) > 0.000001f)
             {
                 _surfer.MoveData.Velocity += _movementUp *
-                    (baseVelocityUp * TickInterval);
+                    (baseVelocityUp * EffectiveTickInterval);
                 _baseVelocity -= _movementUp * baseVelocityUp;
             }
         }
@@ -1999,7 +2010,7 @@ namespace RidahFPS.Controllers
         private void FinishGravity()
         {
             float gravity = GetGravityAcceleration();
-            _surfer.MoveData.Velocity -= _movementUp * gravity * TickInterval * 0.5f;
+            _surfer.MoveData.Velocity -= _movementUp * gravity * EffectiveTickInterval * 0.5f;
         }
 
         private void ConsumeSourceTriggerBaseVelocity()
@@ -2020,7 +2031,7 @@ namespace RidahFPS.Controllers
             // after the base-velocity flag disappears, including Source's
             // small half-frame factor, then clears the base velocity.
             _surfer.MoveData.Velocity += _sourceTriggerBaseVelocity *
-                (1f + TickInterval * 0.5f);
+                (1f + EffectiveTickInterval * 0.5f);
             _sourceTriggerBaseVelocity = Vector3.zero;
         }
 
@@ -2036,7 +2047,7 @@ namespace RidahFPS.Controllers
             {
                 _stamina = Mathf.Max(
                     0f,
-                    _stamina - _settings.staminaRecoveryRate * TickInterval);
+                    _stamina - _settings.staminaRecoveryRate * EffectiveTickInterval);
             }
         }
 
@@ -2649,7 +2660,7 @@ namespace RidahFPS.Controllers
             _duckSpeed = Mathf.MoveTowards(
                 _duckSpeed,
                 DuckSpeedNormal,
-                3f * TickInterval);
+                3f * EffectiveTickInterval);
 
             // This is the CS:GO recovery rule from CCSGameMovement::Duck:
             // only a fully transitioning or fully settled player gets the
@@ -2669,7 +2680,7 @@ namespace RidahFPS.Controllers
                     _duckSpeed = Mathf.MoveTowards(
                         _duckSpeed,
                         DuckSpeedNormal,
-                        6f * TickInterval);
+                        6f * EffectiveTickInterval);
                 }
             }
 
@@ -2700,7 +2711,7 @@ namespace RidahFPS.Controllers
                 _duckAmount = Mathf.MoveTowards(
                     _duckAmount,
                     1f,
-                    TickInterval * duckSpeed);
+                    EffectiveTickInterval * duckSpeed);
 
                 if (_duckAmount >= 1f || !playerTouchingGround)
                     FinishDuckState();
@@ -2719,7 +2730,7 @@ namespace RidahFPS.Controllers
                     _duckAmount = Mathf.MoveTowards(
                         _duckAmount,
                         0f,
-                        TickInterval * duckSpeed);
+                        EffectiveTickInterval * duckSpeed);
 
                     if (_duckAmount <= 0f || inAir)
                         FinishUnDuckState();
@@ -4209,7 +4220,7 @@ namespace RidahFPS.Controllers
             }
 
             _sampledGroundVelocity =
-                (currentPosition - _sampledGroundPosition) / TickInterval;
+                (currentPosition - _sampledGroundPosition) / EffectiveTickInterval;
             _sampledGroundPosition = currentPosition;
         }
 
@@ -4653,7 +4664,7 @@ namespace RidahFPS.Controllers
                 Accelerate,
                 _surfer.MoveData.SurfaceFriction,
                 movementScale,
-                TickInterval,
+                EffectiveTickInterval,
                 walkButtonDown,
                 duckButtonDown,
                 _settings.useWeaponSpeed,
@@ -4817,7 +4828,7 @@ namespace RidahFPS.Controllers
                 AirAccelerate,
                 AirMaxWishSpeed,
                 _surfer.MoveData.SurfaceFriction,
-                TickInterval);
+                EffectiveTickInterval);
 
             _movementVelocity = velocity;
             _surfer.MoveData.Velocity = velocity;
@@ -4834,7 +4845,7 @@ namespace RidahFPS.Controllers
                 velocity,
                 Friction,
                 _surfer.MoveData.SurfaceFriction,
-                TickInterval);
+                EffectiveTickInterval);
 
             // WaterMove receives mv->m_flMaxSpeed after CheckParameters and
             // HandleDuckingSpeedCrop, not the unmodified client speed.
@@ -4871,7 +4882,7 @@ namespace RidahFPS.Controllers
                 wishSpeed,
                 WaterAccelerate,
                 _surfer.MoveData.SurfaceFriction,
-                TickInterval);
+                EffectiveTickInterval);
 
             _movementVelocity = velocity;
             _surfer.MoveData.Velocity = velocity;
@@ -4953,7 +4964,7 @@ namespace RidahFPS.Controllers
 
             _waterJumpTimeMilliseconds = Mathf.Max(
                 0f,
-                _waterJumpTimeMilliseconds - TickInterval * 1000f);
+                _waterJumpTimeMilliseconds - EffectiveTickInterval * 1000f);
             Vector3 velocity = _surfer.MoveData.Velocity;
             float vertical = Vector3.Dot(velocity, _movementUp);
             // Source writes m_vecWaterJumpVel back every WaterJump call,
@@ -5275,7 +5286,7 @@ namespace RidahFPS.Controllers
                 StopSpeed,
                 friction,
                 surfaceFriction,
-                TickInterval);
+                EffectiveTickInterval);
         }
 
         private static void AccelerateVelocity(
@@ -5291,7 +5302,7 @@ namespace RidahFPS.Controllers
                 wishSpeed,
                 acceleration,
                 surfaceFriction,
-                TickInterval);
+                EffectiveTickInterval);
         }
 
         private static Vector3 ClipVelocity(Vector3 velocity, Vector3 normal, float overbounce)

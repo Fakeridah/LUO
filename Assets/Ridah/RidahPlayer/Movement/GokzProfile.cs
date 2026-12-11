@@ -33,6 +33,7 @@ namespace RidahFPS.Controllers
         [SerializeField] private bool speedText = true;
         [SerializeField] private bool deadStrafe = true;
         [SerializeField] private bool showKeys = true;
+        [SerializeField] private bool showStrafeStats = true;
         [SerializeField] private bool showControls;
         [SerializeField] private bool showTimeType = true;
 
@@ -73,6 +74,7 @@ namespace RidahFPS.Controllers
         public bool SpeedText => speedText;
         public bool DeadStrafe => deadStrafe;
         public bool ShowKeys => showKeys;
+        public bool ShowStrafeStats => showStrafeStats;
         public bool ShowControls => showControls;
         public bool ShowTimeType => showTimeType;
         public bool JumpstatsEnabled => jumpstatsEnabled;
@@ -126,7 +128,9 @@ namespace RidahFPS.Controllers
         public void SetCenterPanel(bool value) { centerPanel = value; Commit(); }
         public void SetTimerText(bool value) { timerText = value; Commit(); }
         public void SetSpeedText(bool value) { speedText = value; Commit(); }
+        public void SetDeadStrafe(bool value) { deadStrafe = value; Commit(); }
         public void SetShowKeys(bool value) { showKeys = value; Commit(); }
+        public void SetShowStrafeStats(bool value) { showStrafeStats = value; Commit(); }
         public void SetJumpstatsEnabled(bool value) { jumpstatsEnabled = value; Commit(); }
         public void SetPaintColor(Color value) { paintColor = value; Commit(); }
         public void SetPaintSize(float value) { paintSize = Mathf.Clamp(value, 1f, 32f); Commit(); }

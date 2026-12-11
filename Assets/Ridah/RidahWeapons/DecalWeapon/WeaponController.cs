@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections;
 using UnityEngine.Audio;
+using RidahFPS.Controllers;
 namespace Ridah.Weapon
 {
     //Weapon Controller
@@ -23,6 +24,14 @@ namespace Ridah.Weapon
 
         void Update()
         {
+            if (LZM.ConsoleInputBlocked)
+            {
+                primary = false;
+                secondary = false;
+                alternate = false;
+                return;
+            }
+
             //Check for Input
             primary = (Input.GetMouseButton(0) ? true : false)&& lockShoot;
             secondary = ((!Input.GetMouseButton(0) && Input.GetMouseButton(1)) ? true : false) && lockShoot;
