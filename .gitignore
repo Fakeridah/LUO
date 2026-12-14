@@ -2,6 +2,9 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/AGENTS.md
+!/Docs/
+!/Docs/**
 !/Assets/
 /Assets/*
 !/Assets/Ridah.meta
