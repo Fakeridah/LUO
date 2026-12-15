@@ -24,6 +24,9 @@ public class SubtitleManager : Manager
     public string PauseMessage = "PAUSE";
     public string UnPauseMessage = "UNPAUSE";
 
+    [Header("Accessibility")]
+    public bool SubtitlesEnabled = true;
+
     Subtitle[] m_Subtitles;
     List<Coroutine> m_Coroutines;
 
@@ -76,6 +79,11 @@ public class SubtitleManager : Manager
 
     public void PlaySubtitles(Subtitle[] subs)
     {
+        if (!SubtitlesEnabled)
+        {
+            StopSubtitles();
+            return;
+        }
         if (SubtitleContainer == null || SubtitleText == null || subs == null)
             return;
 

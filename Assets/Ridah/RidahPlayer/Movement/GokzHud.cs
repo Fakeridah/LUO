@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace RidahFPS.Controllers
@@ -24,7 +25,6 @@ namespace RidahFPS.Controllers
         [Header("GOKZ HUD options")]
         [SerializeField] private bool showCenterPanel = true;
         [SerializeField] private bool showBottomSpeed = false;
-        [SerializeField] private bool showTopTimer = true;
         [SerializeField] private bool showKeys = false;
         [SerializeField] private bool showStoppedTimer = true;
         [SerializeField] private bool preciseTimer = false;
@@ -35,6 +35,12 @@ namespace RidahFPS.Controllers
         [SerializeField] private Text infoPanelText;
         [SerializeField] private Text timerText;
         [SerializeField] private Text jumpStatsText;
+
+        private GameObject checkpointMenuPanel;
+        private RectTransform checkpointMenuPanelRect;
+        private Text checkpointMenuText;
+        private bool checkpointMenuVisible = true;
+        private float nextMenuRefreshTime;
 
         private GameplayIngredients.TimeKeeper _timeKeeper;
         private GokzRuntime _gokzRuntime;
@@ -54,6 +60,8 @@ namespace RidahFPS.Controllers
         private static readonly Color White = Color.white;
         private static readonly Color PerfGreen = new Color(0.25f, 1f, 0.25f, 1f);
         private static readonly Color DeadStrafeRed = new Color(1f, 0.125f, 0.125f, 1f);
+
+        public bool CheckpointMenuVisible => checkpointMenuVisible;
 
         private void Awake()
         {
@@ -103,6 +111,8 @@ namespace RidahFPS.Controllers
             }
 
             RefreshJumpStatsText();
+            HandleCheckpointMenuInput();
+            RefreshCheckpointMenuText();
 
             UpdateHudText();
         }
@@ -128,25 +138,196 @@ namespace RidahFPS.Controllers
 
             if (infoPanelText == null)
                 infoPanelText = CreateText("GOKZInfoPanel", 26, TextAnchor.MiddleCenter);
-            if (timerText == null)
-                timerText = CreateText("GOKZTimerText", 32, TextAnchor.MiddleCenter);
             if (jumpStatsText == null)
                 jumpStatsText = CreateText("GOKZJumpStatsText", 18, TextAnchor.MiddleCenter);
 
             ConfigureText(infoPanelText, 26, TextAnchor.MiddleCenter);
-            ConfigureText(timerText, 32, TextAnchor.MiddleCenter);
             ConfigureText(speedText, 45, TextAnchor.MiddleCenter);
             ConfigureText(jumpStatsText, 18, TextAnchor.MiddleCenter);
+            if (timerText != null)
+                timerText.gameObject.SetActive(false);
 
             SetLayout(infoPanelText, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -95f), new Vector2(800f, 220f));
-            SetLayout(timerText, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -60f), new Vector2(800f, 80f));
             SetLayout(speedText, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, 125f), new Vector2(650f, 140f));
             SetLayout(jumpStatsText, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -250f), new Vector2(1200f, 180f));
             jumpStatsText.gameObject.SetActive(false);
+
+            EnsureCheckpointMenu();
+        }
+
+        private void EnsureCheckpointMenu()
+        {
+            if (checkpointMenuPanel != null)
+                return;
+
+            checkpointMenuPanel = new GameObject(
+                "GOKZCheckpointMenu",
+                typeof(RectTransform));
+            checkpointMenuPanel.transform.SetParent(transform, false);
+
+            checkpointMenuPanelRect = checkpointMenuPanel.GetComponent<RectTransform>();
+            checkpointMenuPanelRect.anchorMin = new Vector2(0f, 0.5f);
+            checkpointMenuPanelRect.anchorMax = new Vector2(0f, 0.5f);
+            checkpointMenuPanelRect.pivot = new Vector2(0f, 0.5f);
+            checkpointMenuPanelRect.anchoredPosition = new Vector2(8f, 0f);
+            checkpointMenuPanelRect.sizeDelta = new Vector2(220f, 220f);
+            checkpointMenuPanelRect.localScale = Vector3.one;
+            checkpointMenuPanelRect.localRotation = Quaternion.identity;
+
+            Image panelBackground = checkpointMenuPanel.AddComponent<Image>();
+            panelBackground.color = new Color(0f, 0f, 0f, 0.58f);
+            panelBackground.raycastTarget = false;
+
+            checkpointMenuText = CreateText("GOKZCheckpointMenuText", 20, TextAnchor.UpperLeft);
+            checkpointMenuText.transform.SetParent(checkpointMenuPanel.transform, false);
+            checkpointMenuText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            RectTransform textRect = checkpointMenuText.rectTransform;
+            textRect.anchorMin = new Vector2(0f, 1f);
+            textRect.anchorMax = new Vector2(0f, 1f);
+            textRect.pivot = new Vector2(0f, 1f);
+            textRect.anchoredPosition = new Vector2(14f, -12f);
+            textRect.sizeDelta = new Vector2(200f, 200f);
+            textRect.localScale = Vector3.one;
+            textRect.localRotation = Quaternion.identity;
+
+            checkpointMenuVisible = true;
+            checkpointMenuPanel.SetActive(true);
+        }
+
+        public void SetCheckpointMenuVisible(bool visible)
+        {
+            EnsureCheckpointMenu();
+            checkpointMenuVisible = visible;
+            if (checkpointMenuPanel != null && checkpointMenuPanel.activeSelf != visible)
+                checkpointMenuPanel.SetActive(visible);
+            if (visible)
+            {
+                nextMenuRefreshTime = 0f;
+                RefreshCheckpointMenuText();
+            }
+        }
+
+        private void HandleCheckpointMenuInput()
+        {
+            if (!checkpointMenuVisible || LZM.ConsoleInputBlocked)
+                return;
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+                return;
+
+            string command = null;
+            if (WasMenuNumberPressed(keyboard, 1)) command = "cp";
+            else if (WasMenuNumberPressed(keyboard, 2)) command = "tp";
+            else if (WasMenuNumberPressed(keyboard, 3)) command = "prev";
+            else if (WasMenuNumberPressed(keyboard, 4)) command = "next";
+            else if (WasMenuNumberPressed(keyboard, 5))
+            {
+                command = _gokzRuntime != null && _gokzRuntime.RunState == GokzRunState.Paused
+                    ? "resume" : "pause";
+            }
+            else if (WasMenuNumberPressed(keyboard, 6))
+                command = "restart";
+
+            if (command == null)
+                return;
+
+            if (!CanExecuteMenuCommand(command))
+                return;
+
+            GokzPlayerFeatures features = _features != null
+                ? _features
+                : GokzPlayerFeatures.Instance;
+            if (features != null)
+                features.ExecuteCommand(command);
+        }
+
+        private bool CanExecuteMenuCommand(string command)
+        {
+            if (_gokzRuntime == null)
+                return false;
+
+            switch (command)
+            {
+                case "cp": return _gokzRuntime.CanMakeCheckpoint;
+                case "tp": return _gokzRuntime.CanTeleportToCheckpoint;
+                case "prev": return _gokzRuntime.CanPreviousCheckpoint;
+                case "next": return _gokzRuntime.CanNextCheckpoint;
+                case "pause": return _gokzRuntime.CanPause;
+                case "resume": return _gokzRuntime.CanResume;
+                case "restart": return _gokzRuntime.Player != null;
+                default: return false;
+            }
+        }
+
+        private void RefreshCheckpointMenuText()
+        {
+            if (!checkpointMenuVisible || checkpointMenuText == null ||
+                Time.unscaledTime < nextMenuRefreshTime)
+                return;
+
+            nextMenuRefreshTime = Time.unscaledTime + 0.1f;
+            if (_gokzRuntime == null)
+                _gokzRuntime = GokzRuntime.Instance;
+
+            int checkpointCount = _gokzRuntime != null ? _gokzRuntime.Checkpoints.Count : 0;
+            GokzRunState state = _gokzRuntime != null ? _gokzRuntime.RunState : GokzRunState.Stopped;
+            string timerState = state == GokzRunState.Paused ? " (PAUSED)" :
+                state == GokzRunState.Finished ? " (FINISHED)" : string.Empty;
+            string time = _gokzRuntime != null ? FormatSeconds(_gokzRuntime.RunTime) : "00:00.00";
+            string timeType = _gokzRuntime != null && _gokzRuntime.TeleportCount > 0 ? "NUB" : "PRO";
+            bool canMake = _gokzRuntime != null && _gokzRuntime.CanMakeCheckpoint;
+            bool canTeleport = _gokzRuntime != null && _gokzRuntime.CanTeleportToCheckpoint;
+            bool canPause = _gokzRuntime != null && (_gokzRuntime.CanPause || _gokzRuntime.CanResume);
+            bool canStart = _gokzRuntime != null && _gokzRuntime.Player != null;
+            string pauseLabel = state == GokzRunState.Paused ? "Resume" : "Pause";
+            string startLabel = state == GokzRunState.Stopped ? "Start" : "Restart";
+            string checkpointLabel = "CP #" + (checkpointCount + 1);
+            string teleportLabel = "TP #" + (_gokzRuntime != null ? _gokzRuntime.TeleportCount : 0);
+
+            StringBuilder menu = new StringBuilder(320);
+            menu.Append("<color=#D5D5D5>");
+            if (_profile == null || _profile.ShowTimeType)
+                menu.Append(timeType).Append(' ');
+            menu.Append(time).Append(timerState).Append("</color>\n");
+            menu.Append(MenuOption(1, checkpointLabel, canMake)).Append('\n');
+            menu.Append(MenuOption(2, teleportLabel, canTeleport)).Append('\n');
+            menu.Append(MenuOption(3, "PC", _gokzRuntime != null && _gokzRuntime.CanPreviousCheckpoint)).Append('\n');
+            menu.Append(MenuOption(4, "NC", _gokzRuntime != null && _gokzRuntime.CanNextCheckpoint)).Append('\n');
+            menu.Append(MenuOption(5, pauseLabel, canPause)).Append('\n');
+            menu.Append(MenuOption(6, startLabel, canStart));
+            checkpointMenuText.text = menu.ToString();
+
+            RectTransform textRect = checkpointMenuText.rectTransform;
+            float textWidth = Mathf.Clamp(checkpointMenuText.preferredWidth, 1f, 360f);
+            textRect.sizeDelta = new Vector2(textWidth, 320f);
+            float textHeight = checkpointMenuText.preferredHeight;
+            textRect.sizeDelta = new Vector2(textWidth, textHeight);
+            checkpointMenuPanelRect.sizeDelta = new Vector2(textWidth + 28f, textHeight + 24f);
+        }
+
+        private static string MenuOption(int number, string label, bool enabled)
+        {
+            string keyColor = enabled ? "#E4BC54" : "#777777";
+            string labelColor = enabled ? "#F1F1F1" : "#777777";
+            return "<color=" + keyColor + ">" + number + ".</color> <color=" + labelColor + ">" + label + "</color>";
+        }
+
+        private static bool WasMenuNumberPressed(Keyboard keyboard, int number)
+        {
+            switch (number)
+            {
+                case 1: return keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame;
+                case 2: return keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame;
+                case 3: return keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame;
+                case 4: return keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame;
+                case 5: return keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame;
+                case 6: return keyboard.digit6Key.wasPressedThisFrame || keyboard.numpad6Key.wasPressedThisFrame;
+                default: return false;
+            }
         }
 
         private Text CreateText(string objectName, int fontSize, TextAnchor alignment)
@@ -249,14 +430,6 @@ namespace RidahFPS.Controllers
                 }
             }
 
-            if (timerText != null)
-            {
-                bool timerRunning = IsTimerRunning();
-                bool showTimer = _profile == null ? showTopTimer : _profile.TimerText;
-                timerText.gameObject.SetActive(showTimer && timerRunning);
-                if (timerRunning)
-                    timerText.text = FormatTimerValue();
-            }
         }
 
         private void BindFeatureEvents()
@@ -413,9 +586,15 @@ namespace RidahFPS.Controllers
         private string FormatTimer()
         {
             if (_gokzRuntime != null)
-                return _gokzRuntime.TimerRunning
-                    ? "Time: " + FormatTimerValue()
-                    : (showStoppedTimer ? "Time: Stopped" : string.Empty);
+            {
+                if (_gokzRuntime.TimerRunning)
+                    return "Time: " + FormatTimerValue();
+                if (_gokzRuntime.RunState == GokzRunState.Paused)
+                    return "Time: " + FormatTimerValue() + " (PAUSED)";
+                if (_gokzRuntime.RunState == GokzRunState.Finished)
+                    return "Time: " + FormatTimerValue() + " (FINISHED)";
+                return showStoppedTimer ? "Time: Stopped" : string.Empty;
+            }
 
             if (_timeKeeper == null || !_timeKeeper.isRunning)
                 return showStoppedTimer ? "Time: Stopped" : string.Empty;
@@ -454,13 +633,6 @@ namespace RidahFPS.Controllers
                 CultureInfo.InvariantCulture,
                 "{0:00}:{1:00}.{2:00}",
                 minutes, seconds, milliseconds / 10);
-        }
-
-        private bool IsTimerRunning()
-        {
-            return _gokzRuntime != null
-                ? _gokzRuntime.TimerRunning
-                : _timeKeeper != null && _timeKeeper.isRunning;
         }
 
         private string FormatSeconds(float secondsValue)

@@ -4,7 +4,7 @@
 
 - Unity 版本：`6000.6.8f1`，见 `ProjectSettings/ProjectVersion.txt`。
 - Package 声明：`Packages/manifest.json`；其中既有 `com.unity.ai.assistant`、Input System、Cinemachine、URP 等包，也有 `file:../ExternalPackages/...` 本地依赖。这里记录的是清单内容，不代表所有包都已在另一台机器完成导入或运行验证。
-- `ProjectSettings/EditorBuildSettings.asset` 中启用的场景是 `Assets/Ridah/RidahRendering/PostProcessing/Test/Test1.unity`；`Assets/Scenes/SampleScene.unity` 被列为禁用。实际当前打开的场景须向 Editor 查询。
+- `ProjectSettings/EditorBuildSettings.asset` 当前启用 `Assets/Ridah/GameFramework/Scenes/Bootstrap.unity`、`MainMenu.unity`、`Test_A.unity`、`Test_B.unity`、`Test_C.unity`，并保留启用的 `Assets/Ridah/RidahRendering/PostProcessing/Test/Test1.unity`；`Assets/Scenes/SampleScene.unity` 仍禁用。实际当前打开的场景须向 Editor 查询。
 - 当前玩家 Prefab 路径：`Assets/Ridah/RidahPlayer/Prefabs/Player.prefab`。旧交接日志中 `Assets/Ridah/Player.prefab` 是过期路径。
 - 该 Prefab 继承 `Assets/Ridah/RidahPlayer/RidahFPS.prefab`。当前序列化的 `GokzRuntime.mode: 1`，而 `GokzRuntime.cs` 中 `1 = SimpleKz`、`2 = KzTimer`；实际场景实例仍可能有覆盖值，运行时需核对。
 
@@ -23,9 +23,20 @@
 | `Assets/Ridah/RidahSettings/` | Layer 和 FBX Importer 的 Preset 资源；实际作用取决于项目/导入器应用位置 |
 | `Assets/Ridah/RidahTools/Debug/`、`Editor/`、`ScreenshotCompanion/` | 项目调试命令与命令目录、Editor 辅助工具、截图工具；控制台见 [CONSOLE.md](CONSOLE.md) |
 | `Assets/Ridah/RidahGameplay/CustomTrick/`、`LevelLogic/`、`Time/` | 场景动作、关卡组件和时间逻辑，见 [GAMEPLAY_AND_EVENTS.md](GAMEPLAY_AND_EVENTS.md) |
+| `Assets/Ridah/GameFramework/` | 新增游戏目录、存档/全局设置、数据驱动 UI、场景运行组件及 Bootstrap、MainMenu、Test_A/B/C；实施细节见 [GAME_FRAMEWORK_CHECKLIST.md](GAME_FRAMEWORK_CHECKLIST.md) |
 | `ExternalPackages/` | `manifest.json` 引用的本地包，属于项目可复现依赖 |
 | `Tools/LUOProjectMCP/` | 只读项目索引 MCP 与跨电脑安装脚本 |
 | `ThirdParty/` | 本机 GOKZ 和 CS:GO 参考源码快照；被根 `.gitignore` 排除 |
+
+## 游戏框架入口与测试图
+
+- `Assets/Ridah/GameFramework/Resources/LuoGameCatalog.asset` 是四层目录数据源；现有两类主题、三张可玩流程测试图和一个未发布占位。编号与显示名称不是进度主键，存档使用稳定 ID。
+- `Bootstrap.unity` 创建 `LuoGameServices`。该服务和由它创建的 UI/EventSystem 进入 `DontDestroyOnLoad`；内容切换完成后，框架把 Bootstrap 锚点场景再次以 additive 方式载入，保持当前内容场景为 Active Scene。
+- `LuoGameServices` 使用 Gameplay Ingredients `LevelStreamingManager` 读取真实加载进度。`Replace` 调用的 `sceneToActivate` 必须和待加载完整资产路径相同；目标场景成为活动场景后才读取/写入该图的 `GokzProfile`。
+- `MainMenu.unity` 是数据驱动菜单入口。`Test_A/B/C.unity` 都实例化现有 `Assets/Ridah/RidahPlayer/Prefabs/Player.prefab`，包含安全地面、出生点、关卡 ID 与完成触发器；A 另外有存档检查点并临时强制抗锯齿。Unity Editor 静态结构审计看到的三个 `GokzRuntime.mode` 都是序列化值 `1 = SimpleKz`，没有覆盖运动规则。
+- 用 `Tools/BuildLuoFrameworkAssets.cs` 经 Unity CLI 重建生成资源或运行 Editor 结构审计。脚本保存并恢复 Editor 原场景集合；当前 Editor 打开的 `FirstRoom.unity` 保持加载、活动且未修改。
+
+上述目录/场景数据已由 Unity Editor 结构审计核对；场景往返、鼠标焦点、GOKZ profile 读写和进度恢复还没有进入 Play Mode 验证。
 
 ## Git 与跨电脑边界
 

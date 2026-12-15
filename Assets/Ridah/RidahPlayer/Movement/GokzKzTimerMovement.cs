@@ -305,6 +305,69 @@ namespace RidahFPS.Controllers
             Physics.SyncTransforms();
         }
 
+        public void HandleGravityDirectionChange(
+            IGokzMovementPlayer surfer,
+            Vector3 oldMovementUp,
+            Vector3 newMovementUp)
+        {
+            if (surfer == null || surfer.MoveData.playerTransform == null ||
+                oldMovementUp.sqrMagnitude < 0.5f ||
+                newMovementUp.sqrMagnitude < 0.5f)
+            {
+                return;
+            }
+
+            oldMovementUp.Normalize();
+            newMovementUp.Normalize();
+            if ((oldMovementUp - newMovementUp).sqrMagnitude < 0.000001f)
+                return;
+
+            bool crouchedHull = _hullInitialized
+                ? _isCrouched
+                : surfer.MoveData.crouching;
+            Vector3 halfExtents = GetBoxHalfExtents(crouchedHull);
+            if (_collisionReady)
+            {
+                Transform playerTransform = surfer.MoveData.playerTransform;
+                bool hasSourceHull = _sourceHullCollider != null;
+                float halfHeight = hasSourceHull
+                    ? _sourceHullCollider.bounds.extents.y
+                    : halfExtents.y;
+                Vector3 hullCenter = hasSourceHull
+                    ? _sourceHullCollider.transform.TransformPoint(_sourceHullCollider.center)
+                    : playerTransform.position + oldMovementUp * halfHeight;
+
+                // The Source origin is the foot of the active hull. Flipping
+                // movement-up without moving that origin shifts the whole box
+                // by one hull height, which can put a grounded player inside
+                // the floor. Keep the box center fixed and move the new foot
+                // point to the opposite side of the same box.
+                _movementUp = newMovementUp;
+                UpdateBoxCollider(crouchedHull);
+                Vector3 updatedHullCenter = hasSourceHull
+                    ? _sourceHullCollider.transform.TransformPoint(_sourceHullCollider.center)
+                    : playerTransform.position + newMovementUp * halfHeight;
+                playerTransform.position += hullCenter - updatedHullCenter;
+                Physics.SyncTransforms();
+            }
+            else
+            {
+                _movementUp = newMovementUp;
+            }
+
+            Grounded = false;
+            _groundHit = default;
+            _groundNormal = newMovementUp;
+            _startGrounded = false;
+            _groundStateInitialized = false;
+            _sampledGroundTransform = null;
+            _sampledGroundPosition = Vector3.zero;
+            _sampledGroundVelocity = Vector3.zero;
+            _hasGroundTransformSample = false;
+            surfer.MoveData.grounded = false;
+            surfer.MoveData.groundTransform = null;
+        }
+
         public void DisableSourceCollision(IGokzMovementPlayer surfer)
         {
             if (!_collisionReady)

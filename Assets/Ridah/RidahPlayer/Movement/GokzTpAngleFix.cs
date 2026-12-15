@@ -41,6 +41,11 @@ namespace RidahFPS.Controllers
 
         public void Apply(Quaternion rotation)
         {
+            Apply(rotation, rotation.eulerAngles, false);
+        }
+
+        private void Apply(Quaternion rotation, Vector3 viewAngles, bool hasViewAngles)
+        {
             ResolvePlayer();
             if (!enabledInProfile || player == null)
                 return;
@@ -48,13 +53,17 @@ namespace RidahFPS.Controllers
             player.transform.rotation = rotation;
             PlayerAiming aiming = player.GetComponentInChildren<PlayerAiming>();
             if (aiming != null)
-                aiming.realRotation = PlayerAiming.WrapViewAngles(
-                    rotation.eulerAngles);
+            {
+                Vector3 angles = hasViewAngles ? viewAngles : rotation.eulerAngles;
+                aiming.realRotation = PlayerAiming.WrapViewAngles(angles);
+                if (hasViewAngles && aiming.bodyTransform != null)
+                    aiming.bodyTransform.rotation = Quaternion.Euler(0f, angles.y, 0f);
+            }
         }
 
         private void OnTeleported(GokzSaveLocation location)
         {
-            Apply(location.rotation);
+            Apply(location.rotation, location.viewAngles, location.hasViewAngles);
         }
 
         private void ResolvePlayer()

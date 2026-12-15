@@ -1,6 +1,7 @@
 using UnityEngine;
 using NaughtyAttributes;
 using UnityEngine.UI;
+using LUO.GameFramework;
 namespace GameplayIngredients.Actions
 {
     [AddComponentMenu("Ridah/Level Data")]
@@ -42,6 +43,7 @@ namespace GameplayIngredients.Actions
                     case Action.Passed:
                         if(!levels.Level.Contains(levelName))
                         levels.Level.Add(levelName);
+                        LuoGameServices.Instance?.ImportLegacyCompletion(levelName);
                         break;
                     case Action.IsPassed:
                         if (levels.Level.Contains(levelName)) Callable.Call(pass, instigator);

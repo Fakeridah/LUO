@@ -28,6 +28,8 @@ namespace RidahFPS.Controllers
         public Vector3 position;
         public Quaternion rotation;
         public Vector3 velocity;
+        public Vector3 viewAngles;
+        public bool hasViewAngles;
         public int course;
         public int checkpoint;
     }
@@ -36,7 +38,13 @@ namespace RidahFPS.Controllers
     public struct GokzCheckpoint
     {
         public int index;
-        public GokzSaveLocation location;
+        public int course;
+        public Vector3 position;
+        public Vector3 viewAngles;
+        public Vector3 ladderNormal;
+        public Transform groundTransform;
+        public bool grounded;
+        public bool onLadder;
     }
 
     /// <summary>
@@ -48,6 +56,8 @@ namespace RidahFPS.Controllers
     [AddComponentMenu("Ridah/GOKZ Runtime")]
     public sealed class GokzRuntime : MonoBehaviour
     {
+        private const float BhopNoCheckpointTime = 0.15f;
+
         public static GokzRuntime Instance { get; private set; }
 
         [Header("GOKZ mode")]
@@ -77,6 +87,24 @@ namespace RidahFPS.Controllers
         public GokzSaveLocation SaveLocation => saveLocation;
         public IReadOnlyList<GokzCheckpoint> Checkpoints => checkpoints;
         public bool TimerRunning => runState == GokzRunState.Running;
+        public bool CanMakeCheckpoint
+        {
+            get
+            {
+                if (player == null ||
+                    (runState == GokzRunState.Running && player.MoveData.antiCheckpoint) ||
+                    player.MoveData.bhopTeleportTriggerCount > 0 ||
+                    Time.unscaledTime - player.MoveData.lastTeleportTriggerTouchTime < BhopNoCheckpointTime)
+                    return false;
+
+                return player.GokzGrounded || player.MoveData.grounded || player.MoveData.climbingLadder;
+            }
+        }
+        public bool CanTeleportToCheckpoint => player != null && checkpoints.Count > 0;
+        public bool CanPreviousCheckpoint => CanTeleportToCheckpoint && currentCheckpoint > 1;
+        public bool CanNextCheckpoint => CanTeleportToCheckpoint && currentCheckpoint < checkpoints.Count;
+        public bool CanPause => runState == GokzRunState.Running && player != null && !player.MoveData.antiPause;
+        public bool CanResume => runState == GokzRunState.Paused;
 
         public event Action<GokzMode> ModeChanged;
         public event Action RunStarted;
@@ -90,8 +118,6 @@ namespace RidahFPS.Controllers
         public event Action<GokzSaveLocation> SaveLocationChanged;
 
         private bool _moveEnabledBeforePause;
-        private GokzSaveLocation _undoLocation;
-        private bool _canUndoTeleport;
 
         private void Awake()
         {
@@ -136,13 +162,15 @@ namespace RidahFPS.Controllers
 
         public void StartRun(int course)
         {
+            ResolvePlayer();
+            if (runState == GokzRunState.Paused && player != null)
+                player.MoveEnabled = _moveEnabledBeforePause;
             currentCourse = Mathf.Max(0, course);
             runTime = 0f;
             currentCheckpoint = 0;
             teleportCount = 0;
             runValid = true;
             checkpoints.Clear();
-            _canUndoTeleport = false;
             runState = GokzRunState.Running;
             RunStarted?.Invoke();
         }
@@ -190,7 +218,6 @@ namespace RidahFPS.Controllers
             runState = GokzRunState.Stopped;
             saveLocation = default;
             checkpoints.Clear();
-            _canUndoTeleport = false;
             if (player != null)
                 player.MoveEnabled = true;
         }
@@ -228,16 +255,46 @@ namespace RidahFPS.Controllers
             return true;
         }
 
+        public bool ReturnToStart()
+        {
+            ResolvePlayer();
+            if (player == null)
+                return false;
+
+            return TeleportToLocation(CaptureStartLocation(), 0);
+        }
+
+        public bool RestartRun()
+        {
+            ResolvePlayer();
+            if (player == null)
+                return false;
+
+            int course = currentCourse;
+            GokzSaveLocation start = CaptureStartLocation();
+            TeleportPlayer(start);
+            StartRun(course);
+            Teleported?.Invoke(start);
+            return true;
+        }
+
         public bool MakeCheckpoint()
         {
             ResolvePlayer();
-            if (player == null || runState != GokzRunState.Running || player.MoveData.antiCheckpoint)
+            if (!CanMakeCheckpoint)
                 return false;
 
+            bool grounded = player.GokzGrounded || player.MoveData.grounded;
             GokzCheckpoint checkpoint = new GokzCheckpoint
             {
                 index = checkpoints.Count + 1,
-                location = CaptureLocation(checkpoints.Count + 1)
+                course = currentCourse,
+                position = player.transform.position,
+                viewAngles = CaptureViewAngles(),
+                ladderNormal = player.MoveData.ladderNormal,
+                groundTransform = grounded ? player.MoveData.groundTransform : null,
+                grounded = grounded,
+                onLadder = player.MoveData.climbingLadder
             };
             checkpoints.Add(checkpoint);
             currentCheckpoint = checkpoint.index;
@@ -249,35 +306,26 @@ namespace RidahFPS.Controllers
         public bool TeleportToCheckpoint(int checkpoint = -1)
         {
             ResolvePlayer();
-            if (player == null || checkpoints.Count == 0)
+            if (!CanTeleportToCheckpoint)
                 return false;
 
-            int target = checkpoint < 0 ? currentCheckpoint : checkpoint;
+            int target = checkpoint < 0
+                ? (currentCheckpoint > 0 ? currentCheckpoint : checkpoints.Count)
+                : checkpoint;
             target = Mathf.Clamp(target, 1, checkpoints.Count);
             GokzCheckpoint saved = checkpoints[target - 1];
-            return TeleportToLocation(saved.location, target);
+            TeleportCheckpoint(saved, target);
+            return true;
         }
 
         public bool PreviousCheckpoint()
         {
-            return TeleportToCheckpoint(Mathf.Max(1, currentCheckpoint - 1));
+            return CanPreviousCheckpoint && TeleportToCheckpoint(currentCheckpoint - 1);
         }
 
         public bool NextCheckpoint()
         {
-            return TeleportToCheckpoint(Mathf.Min(checkpoints.Count, currentCheckpoint + 1));
-        }
-
-        public bool UndoTeleport()
-        {
-            if (!_canUndoTeleport || player == null)
-                return false;
-
-            GokzSaveLocation current = CaptureLocation(currentCheckpoint);
-            TeleportPlayer(_undoLocation);
-            _undoLocation = current;
-            _canUndoTeleport = false;
-            return true;
+            return CanNextCheckpoint && TeleportToCheckpoint(currentCheckpoint + 1);
         }
 
         public void InvalidateRun()
@@ -317,6 +365,9 @@ namespace RidahFPS.Controllers
                     ResetRun();
                     break;
                 case GokzZoneType.Teleport:
+                    enteringPlayer.MoveData.lastTeleportTriggerTouchTime = Time.unscaledTime;
+                    if (zone.TeleportType != GokzTeleportType.Normal)
+                        enteringPlayer.MoveData.bhopTeleportTriggerCount++;
                     BeginZoneTeleport(zone, enteringPlayer);
                     break;
                 case GokzZoneType.AntiBhop:
@@ -358,6 +409,14 @@ namespace RidahFPS.Controllers
                 case GokzZoneType.AntiJumpstats:
                     exitingPlayer.MoveData.antiJumpstats = false;
                     break;
+                case GokzZoneType.Teleport:
+                    if (zone.TeleportType != GokzTeleportType.Normal)
+                    {
+                        exitingPlayer.MoveData.bhopTeleportTriggerCount = Mathf.Max(
+                            0,
+                            exitingPlayer.MoveData.bhopTeleportTriggerCount - 1);
+                    }
+                    break;
             }
         }
 
@@ -384,13 +443,24 @@ namespace RidahFPS.Controllers
             };
         }
 
+        private GokzSaveLocation CaptureStartLocation()
+        {
+            return new GokzSaveLocation
+            {
+                valid = true,
+                position = player._startPosition,
+                rotation = player._startRotation,
+                velocity = Vector3.zero,
+                course = currentCourse,
+                checkpoint = 0
+            };
+        }
+
         private bool TeleportToLocation(GokzSaveLocation location, int checkpoint)
         {
             if (!location.valid)
                 return false;
 
-            _undoLocation = CaptureLocation(currentCheckpoint);
-            _canUndoTeleport = true;
             TeleportPlayer(location);
             currentCourse = location.course;
             currentCheckpoint = checkpoint;
@@ -398,6 +468,53 @@ namespace RidahFPS.Controllers
             runValid = false;
             Teleported?.Invoke(location);
             return true;
+        }
+
+        private void TeleportCheckpoint(GokzCheckpoint checkpoint, int targetIndex)
+        {
+            Quaternion bodyRotation = Quaternion.Euler(0f, checkpoint.viewAngles.y, 0f);
+            player.transform.SetPositionAndRotation(checkpoint.position, bodyRotation);
+            player.MoveData.Origin = checkpoint.position;
+            player.ResetGoKzMovementState();
+            player.MoveData.Velocity = Vector3.zero;
+
+            // GOKZ checkpoints keep position, view, ground and ladder context.
+            // They do not store velocity; clear the live velocity on TP too.
+            player.MoveData.groundTransform = checkpoint.groundTransform;
+            player.MoveData.grounded = checkpoint.grounded;
+            player.MoveData.climbingLadder = checkpoint.onLadder;
+            player.MoveData.ladderNormal = checkpoint.ladderNormal;
+            player.MoveData.gameCodeMovedPlayer = true;
+
+            currentCourse = checkpoint.course;
+            currentCheckpoint = targetIndex;
+            teleportCount++;
+            runValid = false;
+            Physics.SyncTransforms();
+
+            Teleported?.Invoke(new GokzSaveLocation
+            {
+                valid = true,
+                position = checkpoint.position,
+                rotation = bodyRotation,
+                velocity = player.MoveData.Velocity,
+                viewAngles = checkpoint.viewAngles,
+                hasViewAngles = true,
+                course = checkpoint.course,
+                checkpoint = targetIndex
+            });
+        }
+
+        private Vector3 CaptureViewAngles()
+        {
+            if (player == null)
+                return Vector3.zero;
+
+            PlayerAiming aiming = player != null
+                ? player.GetComponentInChildren<PlayerAiming>()
+                : null;
+            Vector3 euler = aiming != null ? aiming.realRotation : player.transform.eulerAngles;
+            return PlayerAiming.WrapViewAngles(euler);
         }
 
         private void TeleportPlayer(GokzSaveLocation location)

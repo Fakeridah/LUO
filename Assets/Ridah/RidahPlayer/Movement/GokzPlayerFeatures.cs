@@ -263,9 +263,19 @@ namespace RidahFPS.Controllers
             switch (command)
             {
                 case "start": runtime.StartRun(); return CommandSucceed("timer started");
+                case "menu": return ExecuteMenuCommand(args);
+                case "startpos":
+                case "returnstart": return runtime.ReturnToStart()
+                    ? CommandSucceed("returned to start") : CommandFail("player unavailable");
+                case "restart": return runtime.RestartRun()
+                    ? CommandSucceed("run restarted") : CommandFail("player unavailable");
                 case "stop": runtime.StopRun(); return CommandSucceed("timer stopped");
-                case "pause": runtime.PauseRun(); return CommandSucceed("timer paused");
-                case "resume": runtime.ResumeRun(); return CommandSucceed("timer resumed");
+                case "pause":
+                    if (!runtime.CanPause) return CommandFail("timer cannot be paused here");
+                    runtime.PauseRun(); return CommandSucceed("timer paused");
+                case "resume":
+                    if (!runtime.CanResume) return CommandFail("timer is not paused");
+                    runtime.ResumeRun(); return CommandSucceed("timer resumed");
                 case "cp":
                 case "checkpoint": return runtime.MakeCheckpoint()
                     ? CommandSucceed("checkpoint saved") : CommandFail("checkpoint unavailable");
@@ -276,8 +286,6 @@ namespace RidahFPS.Controllers
                     ? CommandSucceed("teleported to previous checkpoint") : CommandFail("no previous checkpoint");
                 case "next": return runtime.NextCheckpoint()
                     ? CommandSucceed("teleported to next checkpoint") : CommandFail("no next checkpoint");
-                case "undo": return runtime.UndoTeleport()
-                    ? CommandSucceed("teleport undone") : CommandFail("nothing to undo");
                 case "saveloc": runtime.SaveCurrentLocation(); return CommandSucceed("location saved");
                 case "loadloc": return runtime.TeleportToSavedLocation()
                     ? CommandSucceed("location loaded") : CommandFail("no saved location");
@@ -288,6 +296,33 @@ namespace RidahFPS.Controllers
                 case "replay": return ExecuteReplayCommand(args);
                 default: return CommandFail("unknown command: " + command);
             }
+        }
+
+        private bool ExecuteMenuCommand(string[] args)
+        {
+            if (args.Length > 2)
+                return CommandFail("usage: gokz menu [on|off|toggle]");
+
+            GokzHud hud = GokzHud.Active;
+            if (hud == null)
+                hud = FindFirstObjectByType<GokzHud>();
+            if (hud == null)
+                return CommandFail("GOKZ HUD unavailable");
+
+            bool show = !hud.CheckpointMenuVisible;
+            if (args.Length == 2)
+            {
+                string value = args[1].ToLowerInvariant();
+                if (value == "on" || value == "1" || value == "true")
+                    show = true;
+                else if (value == "off" || value == "0" || value == "false")
+                    show = false;
+                else if (value != "toggle")
+                    return CommandFail("usage: gokz menu [on|off|toggle]");
+            }
+
+            hud.SetCheckpointMenuVisible(show);
+            return CommandSucceed(show ? "checkpoint menu opened" : "checkpoint menu closed");
         }
 
         private bool ExecuteSpeedDisplayCommand(string[] args)
@@ -1068,14 +1103,25 @@ namespace RidahFPS.Controllers
         // Teleport angle synchronization
         public void ApplyTeleportRotation(Quaternion rotation)
         {
+            ApplyTeleportRotation(rotation, rotation.eulerAngles, false);
+        }
+
+        private void ApplyTeleportRotation(Quaternion rotation, Vector3 viewAngles, bool hasViewAngles)
+        {
             ResolveReferences();
             if (!teleportAngleFixEnabled || player == null) return;
             player.transform.rotation = rotation;
             PlayerAiming aiming = player.GetComponentInChildren<PlayerAiming>();
-            if (aiming != null) aiming.realRotation = PlayerAiming.WrapViewAngles(
-                rotation.eulerAngles);
+            if (aiming != null)
+            {
+                Vector3 angles = hasViewAngles ? viewAngles : rotation.eulerAngles;
+                aiming.realRotation = PlayerAiming.WrapViewAngles(angles);
+                if (hasViewAngles && aiming.bodyTransform != null)
+                    aiming.bodyTransform.rotation = Quaternion.Euler(0f, angles.y, 0f);
+            }
         }
-        private void OnTeleported(GokzSaveLocation location) => ApplyTeleportRotation(location.rotation);
+        private void OnTeleported(GokzSaveLocation location) =>
+            ApplyTeleportRotation(location.rotation, location.viewAngles, location.hasViewAngles);
 
         // Race session
         public void RegisterRacer(LZM racer) { if (racer != null && !raceParticipants.Contains(racer)) raceParticipants.Add(racer); }

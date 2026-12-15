@@ -15,6 +15,21 @@
 
 `GokzRuntime.cs` 管理模式、计时、关卡/检查点、存点、传送和事件；`GokzPlayerFeatures.cs` 汇集跳跃统计、涂鸦、本地记录、回放、聊天、竞速等玩家功能。`GokzConsoleCommand.cs` 接入 `ExternalPackages/net.peeweek.console`。新增命令先查已有目录与注册机制；改运动或传送时检查这些订阅与 HUD 的数据来源。`GokzPortManifest.cs` 是代码内的移植清单，其条目不构成运行时对等证明。
 
+框架游玩期间，`LuoGameServices` 把 Console 和 HeneGames 对话管理器状态合并为外部输入上下文，与暂停页共用 `PlayerInput`、GOKZ 快捷功能和玩家重置热键的屏蔽/恢复流程；`LuoGameUI` 同时忽略 Escape 并关闭自身 Canvas 的交互。运行时焦点和对话键位仍需 Play Mode 验收。
+
 ## 可复现性提醒
 
 `Packages/manifest.json` 使用相对本地包路径，`ExternalPackages/` 必须与项目一起存在。Git 跟踪范围由根 `.gitignore` 决定；机器本地 `ThirdParty/` 参考快照和 `.codex/config.toml` 不在仓库中。克隆后若某组件或包缺失，先核对 Git 文件、`.meta` GUID、Package 导入与 Editor Console，再判断代码错误。
+
+## 游戏框架资源生成和 Editor 审计
+
+`Tools/BuildLuoFrameworkAssets.cs` 通过 Unity Editor API 建立 `LuoGameCatalog.asset`、输入动作 Resources 副本、五个框架场景和材质，并把新入口放到 Build Settings 前部，同时保留原有场景及 enabled 状态。不要手改 Unity 序列化 YAML 来替代它。重建和结构审计命令：
+
+```powershell
+unity command "script run" --project-path "<LUO 项目绝对路径>" --file "Tools/BuildLuoFrameworkAssets.cs" --entry "LUO.EditorTools.BuildLuoFrameworkAssets.Build" --timeout 180 --json
+unity command "script run" --project-path "<LUO 项目绝对路径>" --file "Tools/BuildLuoFrameworkAssets.cs" --entry "LUO.EditorTools.BuildLuoFrameworkAssets.Audit" --timeout 180 --json
+unity command "script recompile_status" --project-path "<LUO 项目绝对路径>" --json
+unity command "build get_settings" --project-path "<LUO 项目绝对路径>" --json
+```
+
+`Audit` 在临时 additive 打开生成场景后检查目录数量/稳定数据、构建列表、旧 Test1 保留、Boot/Menu 组件、三张测试图的玩家与模式，然后恢复 Editor 原场景集合。它只审计序列化和编辑器结构，不进入 Play Mode，也不能证明场景切换、输入焦点或运行事件实际执行成功。当前 LUO 框架的 Play Mode 往返验收仍需单独安排。

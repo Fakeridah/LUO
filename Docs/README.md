@@ -5,6 +5,9 @@
 | 要处理的事 | 先读 |
 | --- | --- |
 | 了解项目范围、Unity 版本、场景和依赖 | [PROJECT_MAP.md](PROJECT_MAP.md) |
+| 分对话实施游戏框架、主菜单、选关、进入设置、存档与结算 | [GAME_FRAMEWORK_CHECKLIST.md](GAME_FRAMEWORK_CHECKLIST.md) |
+| 沿用旧主菜单与横向选关外观，保留现有关卡、设置和图鉴 | [菜单整合清单](../Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md) |
+| 交接 MainMenu 全部配置、旧控件脚本复用、关卡字段、渲染、声音、图鉴和记录 | [MainMenu 功能与接线方案](../Assets/Ridah/GameFramework/Docs~/MAINMENU_SPEC.md) |
 | 排查运动、速度、蹲、碰撞、重力和源码一致性 | [MOVEMENT.md](MOVEMENT.md) |
 | 查 GOKZ 玩家功能、涂鸦、统计、记录、回放和持久化 | [PLAYER_FEATURES.md](PLAYER_FEATURES.md) |
 | 查控制台启动、命令、别名与输入焦点 | [CONSOLE.md](CONSOLE.md) |
@@ -12,6 +15,9 @@
 | 查玩家武器数组、传送门、激光、磁力和抓取 | [WEAPONS.md](WEAPONS.md) |
 | 查场景事件、区域、检查点、PlayerAction | [GAMEPLAY_AND_EVENTS.md](GAMEPLAY_AND_EVENTS.md) |
 | 查 URP 后处理、传送门画面、音频和字幕 | [RENDERING_AND_AUDIO.md](RENDERING_AND_AUDIO.md) |
+| 查渲染管线主题玩法构想、阶段分类和技术索引 | [RENDER_GAME_DESIGN.md](RENDER_GAME_DESIGN.md) |
+| 逐项审阅渲染游戏选题，区分独立、组合、需可视化与工程参考 | [RENDER_CHAPTERS.md](RENDER_CHAPTERS.md) |
+| 查渲染技术完整索引，含硬件和工程实现 | [RENDER_TOPICS.md](RENDER_TOPICS.md) |
 | 配置/使用项目 MCP 与 Unity Editor | [INTEGRATIONS.md](INTEGRATIONS.md) |
 | 接手待办和历史问题 | [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md) |
 

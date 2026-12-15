@@ -54,7 +54,9 @@ namespace RidahFPS.Controllers
 
             public void Translate(Vector3 translation)
             {
-                Vector3 rotatedTranslation = Quaternion.Euler(pitch, yaw, roll) * translation;
+                // Keep gravity roll for rendering, but let Movement apply the
+                // gravity frame to the local input axes explicitly.
+                Vector3 rotatedTranslation = Quaternion.Euler(pitch, yaw, 0f) * translation;
 
                 x += rotatedTranslation.x;
                 y += rotatedTranslation.y;
@@ -189,6 +191,21 @@ namespace RidahFPS.Controllers
                     gameObject.transform.localPosition = Vector3.zero;
                     gameObject.transform.localRotation = Quaternion.Euler(0, 0, 0);
                 }
+                else
+                {
+                    // SurfCharacter updates gravity roll gradually, but it is
+                    // disabled as noclip starts. Snap the free camera to the
+                    // active gravity orientation before capturing its state.
+                    Vector3 cameraEuler = transform.eulerAngles;
+                    float gravityRoll = LZM.Player != null &&
+                        LZM.Player.MoveData.reverseGravity < 0f
+                        ? -180f
+                        : 0f;
+                    transform.rotation = Quaternion.Euler(
+                        cameraEuler.x,
+                        cameraEuler.y,
+                        gravityRoll);
+                }
                 m_TargetCameraState.SetFromTransform(cam.transform);
                 m_InterpolatingCameraState.SetFromTransform(cam.transform);
                 noClip = !noClip;
@@ -242,12 +259,22 @@ namespace RidahFPS.Controllers
             var mouseMovement = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y") * (invertY ? 1 : -1));
 
             var mouseSensitivityFactor = mouseSensitivityCurve.Evaluate(mouseMovement.magnitude);
+            float gravityInputSign = LZM.Player != null
+                ? LZM.Player.MoveData.reverseGravity
+                : 1f;
 
-            m_TargetCameraState.yaw += mouseMovement.x * mouseSensitivityFactor;
-            m_TargetCameraState.pitch += mouseMovement.y * mouseSensitivityFactor;
+            m_TargetCameraState.yaw += mouseMovement.x * mouseSensitivityFactor * gravityInputSign;
+            m_TargetCameraState.pitch += mouseMovement.y * mouseSensitivityFactor * gravityInputSign;
 
             // Translation
             translation = NewInputTranslationDirection() * Time.deltaTime;
+
+            // Noclip input follows the player's gravity frame immediately,
+            // even if the rendered camera roll is still interpolating.
+            // A 180-degree gravity flip reverses local left/right and up/down;
+            // forward/back stays on the camera's look axis.
+            translation.x *= gravityInputSign;
+            translation.y *= gravityInputSign;
 
             // Speed up movement when shift key held
             if (playerInput.actions["SpeedUp"].ReadValue<float>() > 0)

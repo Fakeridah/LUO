@@ -1,0 +1,227 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7deeb4b7365dc764d9bb2c662034d22f, type: 3}
+  m_Name: LuoGameCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::LUO.GameFramework.LuoGameCatalog
+  schemaVersion: 1
+  bootstrapScenePath: Assets/Ridah/GameFramework/Scenes/Bootstrap.unity
+  mainMenuScenePath: Assets/Ridah/GameFramework/Scenes/MainMenu.unity
+  categories:
+  - stableId: render.space
+    displayNumber: 05
+    nameZh: "\u5750\u6807\u7A7A\u95F4\u4E0E\u53D8\u6362"
+    nameEn: Coordinate Spaces and Transforms
+    sortOrder: 10
+    descriptionZh: "\u7A7A\u95F4\u4E3B\u9898\u7684\u6D41\u7A0B\u6D4B\u8BD5\u5206\u7C7B\u3002\u5F53\u524D\u53EA\u63D0\u4F9B\u5B89\u5168\u5E73\u9762\u3001\u8D77\u70B9\u3001\u68C0\u67E5\u70B9\u4E0E\u5B8C\u6210\u4E8B\u4EF6\u3002"
+    descriptionEn: A lifecycle test category for spatial topics. Current entries use a safe floor, spawn, checkpoint, and finish event.
+    previewImage: {fileID: 0}
+    status: 0
+    prerequisiteIds: []
+    chapters:
+    - stableId: render.space.start-and-recovery
+      displayNumber: 05.01
+      nameZh: "\u8D77\u70B9\u4E0E\u6062\u590D"
+      nameEn: Spawn and Recovery
+      sortOrder: 10
+      descriptionZh: "\u6D4B\u8BD5\u5F00\u59CB\u3001\u7EE7\u7EED\u3001\u68C0\u67E5\u70B9\u4E0E\u91CD\u8BD5\u7684\u76EE\u5F55\u63A5\u7EBF\u3002"
+      descriptionEn: Exercises catalog wiring for start, continue, checkpoint, and retry.
+      previewImage: {fileID: 0}
+      status: 0
+      prerequisiteIds: []
+      levels:
+      - stableId: test.coordinate.start
+        displayNumber: 05.01a
+        nameZh: "\u8D77\u70B9\u4E0E\u65B9\u5411"
+        nameEn: Start and Direction
+        sortOrder: 10
+        descriptionZh: "\u6D41\u7A0B\u9A8C\u8BC1\u573A\u666F\uFF1A\u5B89\u5168\u843D\u811A\u9762\u3001\u73B0\u6709 Player.prefab\u3001\u51FA\u751F\u70B9\u8207\u53EF\u89E6\u53D1\u7684\u6D4B\u8BD5\u5B8C\u6210\u5165\u53E3\u3002"
+        descriptionEn: Lifecycle test scene with a safe floor, the existing Player prefab, a spawn point, and a reachable finish trigger.
+        previewImage: {fileID: 0}
+        status: 0
+        prerequisiteIds: []
+        scenePath: Assets/Ridah/GameFramework/Scenes/Test_A.unity
+        playerPrefab: {fileID: 4746854275667216305, guid: 642fe8f20b3527044b9f3c4d9c88fc82, type: 3}
+        startPointId: start
+        legacyCompletionNames: []
+        difficulty: 1
+        estimatedDurationSeconds: 20
+        loadingBackground: {fileID: 0}
+        movementMode: 1
+        overrideMovementMode: 0
+        forceAntiAliasing: 1
+        forcedAntiAliasing: 2
+        overrideTimerHud: 0
+        showTimerHud: 1
+        overrideSpeedHud: 0
+        showSpeedHud: 1
+        overrideMovementDataHud: 0
+        showMovementData: 1
+        overrideTips: 0
+        showTips: 1
+        allowTimerHudSetting: 1
+        allowSpeedHudSetting: 1
+        allowMovementDataSetting: 1
+        allowTipsSetting: 1
+        allowAutoSaveSetting: 1
+        allowedModes: 00000000i
+        checkpointIds:
+        - checkpoint-a
+        saveCheckpoints: 1
+        saveCompletion: 1
+        recordBestTime: 1
+        technicalNotesZh: "\u8BE5\u573A\u666F\u4E2D\u7684\u68C0\u67E5\u70B9\u53EA\u7528\u4E8E\u9A8C\u8BC1\u5B58\u6863\u4E0E\u6062\u590D\u63A5\u7EBF\u3002\u5173\u5361\u5B9E\u4F8B\u6CBF\u7528\u73B0\u6709\u73A9\u5BB6\u5E8F\u5217\u5316\u8FD0\u52A8\u6A21\u5F0F\uFF1B\u6CA1\u6709\u8986\u76D6 GOKZ \u53C2\u6570\u3002"
+        technicalNotesEn: The checkpoint is for validating persistence and recovery wiring. The scene keeps the existing serialized player movement mode and does not override GOKZ parameters.
+      - stableId: test.coordinate.checkpoint
+        displayNumber: 05.01b
+        nameZh: "\u68C0\u67E5\u70B9\u6062\u590D"
+        nameEn: Checkpoint Recovery
+        sortOrder: 20
+        descriptionZh: "\u6D41\u7A0B\u9A8C\u8BC1\u573A\u666F\uFF1A\u5B89\u5168\u843D\u811A\u9762\u3001\u73B0\u6709 Player.prefab\u3001\u51FA\u751F\u70B9\u8207\u53EF\u89E6\u53D1\u7684\u6D4B\u8BD5\u5B8C\u6210\u5165\u53E3\u3002"
+        descriptionEn: Lifecycle test scene with a safe floor, the existing Player prefab, a spawn point, and a reachable finish trigger.
+        previewImage: {fileID: 0}
+        status: 0
+        prerequisiteIds: []
+        scenePath: Assets/Ridah/GameFramework/Scenes/Test_B.unity
+        playerPrefab: {fileID: 4746854275667216305, guid: 642fe8f20b3527044b9f3c4d9c88fc82, type: 3}
+        startPointId: start
+        legacyCompletionNames: []
+        difficulty: 1
+        estimatedDurationSeconds: 20
+        loadingBackground: {fileID: 0}
+        movementMode: 1
+        overrideMovementMode: 0
+        forceAntiAliasing: 0
+        forcedAntiAliasing: 2
+        overrideTimerHud: 0
+        showTimerHud: 1
+        overrideSpeedHud: 0
+        showSpeedHud: 1
+        overrideMovementDataHud: 0
+        showMovementData: 1
+        overrideTips: 0
+        showTips: 1
+        allowTimerHudSetting: 1
+        allowSpeedHudSetting: 1
+        allowMovementDataSetting: 1
+        allowTipsSetting: 1
+        allowAutoSaveSetting: 1
+        allowedModes: 00000000i
+        checkpointIds: []
+        saveCheckpoints: 1
+        saveCompletion: 1
+        recordBestTime: 1
+        technicalNotesZh: "\u8BE5\u573A\u666F\u53EA\u9A8C\u8BC1\u52A0\u8F7D\u548C\u5B8C\u6210\u6D41\u7A0B\u3002\u5173\u5361\u5B9E\u4F8B\u6CBF\u7528\u73B0\u6709\u73A9\u5BB6\u5E8F\u5217\u5316\u8FD0\u52A8\u6A21\u5F0F\uFF1B\u6CA1\u6709\u8986\u76D6 GOKZ \u53C2\u6570\u3002"
+        technicalNotesEn: This scene only validates loading and completion. It keeps the existing serialized player movement mode and does not override GOKZ parameters.
+  - stableId: render.sampling
+    displayNumber: 30
+    nameZh: "\u91C7\u6837\u4E0E\u6297\u952F\u9F7F"
+    nameEn: Sampling and Anti-Aliasing
+    sortOrder: 20
+    descriptionZh: "\u6E32\u67D3\u4E3B\u9898\u7684\u6D41\u7A0B\u6D4B\u8BD5\u5206\u7C7B\uFF0C\u4E0D\u58F0\u660E\u5C1A\u672A\u5B9E\u73B0\u7684\u6E32\u67D3\u5B9E\u9A8C\u3002"
+    descriptionEn: A lifecycle test category for rendering topics; it does not claim that a rendering experiment is implemented.
+    previewImage: {fileID: 0}
+    status: 0
+    prerequisiteIds: []
+    chapters:
+    - stableId: render.sampling.lifecycle
+      displayNumber: 30.01
+      nameZh: "\u5B8C\u6210\u4E0E\u5B58\u6863"
+      nameEn: Completion and Progress
+      sortOrder: 10
+      descriptionZh: "\u9A8C\u8BC1\u5B8C\u6210\u4E8B\u4EF6\u3001\u7ED3\u7B97\u4E0E\u5386\u53F2\u8BB0\u5F55\u7684\u6D41\u7A0B\u63A5\u7EBF\u3002"
+      descriptionEn: Exercises completion, results, and progress-record wiring.
+      previewImage: {fileID: 0}
+      status: 0
+      prerequisiteIds: []
+      levels:
+      - stableId: test.progress.finish
+        displayNumber: 30.01a
+        nameZh: "\u5B8C\u6210\u4E0E\u8BB0\u5F55"
+        nameEn: Finish and Record
+        sortOrder: 10
+        descriptionZh: "\u6D41\u7A0B\u9A8C\u8BC1\u573A\u666F\uFF1A\u5B89\u5168\u843D\u811A\u9762\u3001\u73B0\u6709 Player.prefab\u3001\u51FA\u751F\u70B9\u8207\u53EF\u89E6\u53D1\u7684\u6D4B\u8BD5\u5B8C\u6210\u5165\u53E3\u3002"
+        descriptionEn: Lifecycle test scene with a safe floor, the existing Player prefab, a spawn point, and a reachable finish trigger.
+        previewImage: {fileID: 0}
+        status: 0
+        prerequisiteIds: []
+        scenePath: Assets/Ridah/GameFramework/Scenes/Test_C.unity
+        playerPrefab: {fileID: 4746854275667216305, guid: 642fe8f20b3527044b9f3c4d9c88fc82, type: 3}
+        startPointId: start
+        legacyCompletionNames: []
+        difficulty: 1
+        estimatedDurationSeconds: 20
+        loadingBackground: {fileID: 0}
+        movementMode: 1
+        overrideMovementMode: 0
+        forceAntiAliasing: 0
+        forcedAntiAliasing: 2
+        overrideTimerHud: 0
+        showTimerHud: 1
+        overrideSpeedHud: 0
+        showSpeedHud: 1
+        overrideMovementDataHud: 0
+        showMovementData: 1
+        overrideTips: 0
+        showTips: 1
+        allowTimerHudSetting: 1
+        allowSpeedHudSetting: 1
+        allowMovementDataSetting: 1
+        allowTipsSetting: 1
+        allowAutoSaveSetting: 1
+        allowedModes: 00000000i
+        checkpointIds: []
+        saveCheckpoints: 1
+        saveCompletion: 1
+        recordBestTime: 1
+        technicalNotesZh: "\u8BE5\u573A\u666F\u53EA\u9A8C\u8BC1\u52A0\u8F7D\u548C\u5B8C\u6210\u6D41\u7A0B\u3002\u5173\u5361\u5B9E\u4F8B\u6CBF\u7528\u73B0\u6709\u73A9\u5BB6\u5E8F\u5217\u5316\u8FD0\u52A8\u6A21\u5F0F\uFF1B\u6CA1\u6709\u8986\u76D6 GOKZ \u53C2\u6570\u3002"
+        technicalNotesEn: This scene only validates loading and completion. It keeps the existing serialized player movement mode and does not override GOKZ parameters.
+      - stableId: render.sampling.visualization-placeholder
+        displayNumber: 30.02
+        nameZh: "\u91C7\u6837\u53EF\u89C6\u5316\uFF08\u672A\u53D1\u5E03\uFF09"
+        nameEn: Sampling Visualization (Unpublished)
+        sortOrder: 20
+        descriptionZh: "\u76EE\u5F55\u5360\u4F4D\u6761\u76EE\u3002\u5C1A\u65E0\u53EF\u73A9\u7684\u573A\u666F\uFF0C\u4E0D\u8868\u793A\u6E32\u67D3\u53EF\u89C6\u5316\u5DF2\u5B9E\u73B0\u3002"
+        descriptionEn: A catalog placeholder with no playable scene; it does not represent an implemented rendering visualization.
+        previewImage: {fileID: 0}
+        status: 2
+        prerequisiteIds: []
+        scenePath: 
+        playerPrefab: {fileID: 4746854275667216305, guid: 642fe8f20b3527044b9f3c4d9c88fc82, type: 3}
+        startPointId: start
+        legacyCompletionNames: []
+        difficulty: 0
+        estimatedDurationSeconds: 0
+        loadingBackground: {fileID: 0}
+        movementMode: 1
+        overrideMovementMode: 0
+        forceAntiAliasing: 0
+        forcedAntiAliasing: 2
+        overrideTimerHud: 0
+        showTimerHud: 1
+        overrideSpeedHud: 0
+        showSpeedHud: 1
+        overrideMovementDataHud: 0
+        showMovementData: 1
+        overrideTips: 0
+        showTips: 1
+        allowTimerHudSetting: 1
+        allowSpeedHudSetting: 1
+        allowMovementDataSetting: 1
+        allowTipsSetting: 1
+        allowAutoSaveSetting: 1
+        allowedModes: 00000000i
+        checkpointIds: []
+        saveCheckpoints: 1
+        saveCompletion: 1
+        recordBestTime: 1
+        technicalNotesZh: 
+        technicalNotesEn: 

@@ -15,16 +15,17 @@ namespace RidahFPS.Controllers
         {
             // The console package already owns the global "pause" alias for "time pause".
             // Keep GOKZ pause available as "gokz pause" to avoid duplicate alias registration.
-            "start", "stop", "resume",
-            "cp", "checkpoint", "tp", "teleport", "prev", "next", "undo",
+            "start", "startpos", "returnstart", "restart", "menu", "stop", "resume",
+            "cp", "checkpoint", "tp", "teleport", "prev", "next",
             "saveloc", "loadloc", "measure1", "measure2", "measure",
             "mode", "replay", "paint", "sm_paint", "sm_paintoptions",
             "speed", "sm_speed", "options", "sm_options", "jso", "sm_jso"
         };
 
         private const string HelpText =
-            "GOKZ commands: start, stop, gokz pause, resume, cp/checkpoint, tp/teleport, " +
-            "prev, next, undo, saveloc, loadloc, measure1, measure2, measure, " +
+            "GOKZ commands: start, startpos/returnstart, restart, menu [on|off|toggle], " +
+            "stop, gokz pause, resume, cp/checkpoint, tp/teleport, " +
+            "prev, next, saveloc, loadloc, measure1, measure2, measure, " +
             "mode <vanilla|simplekz|kztimer>, replay <start|stop|save>, " +
             "paint [options|color <name>|size <small|medium|big>|clear], " +
             "\nHUD display commands:\n" +

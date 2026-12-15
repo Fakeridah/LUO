@@ -36,6 +36,7 @@ namespace RidahFPS.Controllers
 
         [Header("Input")]
         [SerializeField] private PlayerInput playerInput;
+        private InputAction _gravityShiftAction;
 
         [Header("Audio")]
         [SerializeField] private AudioClip landAudio;
@@ -103,6 +104,23 @@ namespace RidahFPS.Controllers
             _movement.ResetState();
         }
 
+        public void ShiftGravityDirection()
+        {
+            Vector3 oldMovementUp = _moveData.reverseGravity < 0f
+                ? Vector3.down
+                : Vector3.up;
+            _useGravityEffect = true;
+            _reverseGravity = !_reverseGravity;
+            float newReverseGravity = _useGravityEffect && _reverseGravity ? -1f : 1f;
+            Vector3 newMovementUp = newReverseGravity < 0f
+                ? Vector3.down
+                : Vector3.up;
+
+            _moveData.reverseGravity = newReverseGravity;
+            _movement.HandleGravityDirectionChange(this, oldMovementUp, newMovementUp);
+            UpdateGoKzViewHeight();
+        }
+
         private void Awake()
         {
             if (Player == null)
@@ -132,11 +150,20 @@ namespace RidahFPS.Controllers
         private void Start()
         {
             playerInput = GetComponent<PlayerInput>();
+            _gravityShiftAction = playerInput != null && playerInput.actions != null
+                ? playerInput.actions.FindAction("GravityShift", false)
+                : null;
             MoveDataInit();
         }
 
         private void Update()
         {
+            if (!ConsoleInputBlocked && _gravityShiftAction != null &&
+                _gravityShiftAction.WasPressedThisFrame())
+            {
+                ShiftGravityDirection();
+            }
+
             UpdateSpeedText();
             UpdateMoveData();
             UpdateTrigger();
@@ -271,6 +298,20 @@ namespace RidahFPS.Controllers
 
         private void UpdateMovement()
         {
+            GokzRuntime runtime = GokzRuntime.Instance;
+            if (runtime != null && runtime.RunState == GokzRunState.Paused)
+            {
+                // Pause the whole fixed movement tick. Skipping only Move()
+                // still lets Process() apply gravity to cached velocity while
+                // the player is frozen, which can launch the player on resume.
+                ClearCachedPlayerInput();
+                ApplyGokzInputForTick();
+                _moveData.Origin = transform.position;
+                _moveData.gameCodeMovedPlayer = false;
+                prevPosition = transform.position;
+                return;
+            }
+
             ApplyGokzInputForTick();
 
             Vector3 positionBeforeMovement = transform.position;
@@ -286,7 +327,6 @@ namespace RidahFPS.Controllers
             UpdateCameraTrigger();
             _movement.EnableSourceCollision(this);
 
-            GokzRuntime runtime = GokzRuntime.Instance;
             _movement.SetMode(runtime != null ? runtime.Mode : GokzMode.KzTimer);
             _movement.Process(this);
             if (MoveEnabled)

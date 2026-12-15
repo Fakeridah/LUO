@@ -134,8 +134,7 @@ namespace GameplayIngredients.Actions
                         ResetScale();
                         break;
                     case Action.GravityShift:
-                        LZM.Player._useGravityEffect = true;
-                        LZM.Player._reverseGravity = !LZM.Player._reverseGravity;
+                        LZM.Player.ShiftGravityDirection();
                         //player.cc.center = new Vector3(0, player.cc.height / 2 * (player._reverseGravity ? -1 : 1), 0);
                         break;
                     case Action.GravityEnabled:

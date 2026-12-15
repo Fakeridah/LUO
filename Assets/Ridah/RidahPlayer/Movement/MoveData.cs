@@ -63,6 +63,8 @@ namespace RidahFPS.Controllers
         public bool antiCheckpoint;
         public bool antiPause;
         public bool antiJumpstats;
+        public int bhopTeleportTriggerCount;
+        public float lastTeleportTriggerTouchTime = float.NegativeInfinity;
 
         // LUO gravity and trigger extension; Source surface gravity remains
         // controlled by GokzMovementVolume inside the movement core.

@@ -262,14 +262,22 @@ namespace GameplayIngredients.LevelStreaming
             // Smoothen bar
             m_CurrentPercentage = Mathf.Lerp(m_CurrentPercentage, m_TargetPercentage, 10 * Time.deltaTime);
 
-            // Update UI
-            PercentageText.text = ((int)(m_CurrentPercentage * 100)) + "%";
-            Vector2 size = ProgressBar.GetComponent<RectTransform>().sizeDelta;
-            size.x = m_CurrentPercentage * ProgressBarContainer.GetComponent<RectTransform>().sizeDelta.x;
-            ProgressBar.GetComponent<RectTransform>().sizeDelta = size;
+            // Update optional UI only when it has been configured. The manager is auto-created
+            // for every play session, including scenes that do not provide a loading overlay.
+            if (PercentageText != null)
+                PercentageText.text = ((int)(m_CurrentPercentage * 100)) + "%";
+
+            var progressBarRect = ProgressBar != null ? ProgressBar.GetComponent<RectTransform>() : null;
+            var progressContainerRect = ProgressBarContainer != null ? ProgressBarContainer.GetComponent<RectTransform>() : null;
+            if (progressBarRect != null && progressContainerRect != null)
+            {
+                Vector2 size = progressBarRect.sizeDelta;
+                size.x = m_CurrentPercentage * progressContainerRect.sizeDelta.x;
+                progressBarRect.sizeDelta = size;
+            }
 
             //Debug
-            if (EnableDebug)
+            if (EnableDebug && DebugText != null)
             {
                 var sb = new System.Text.StringBuilder();
                 int count = SceneManager.sceneCount;

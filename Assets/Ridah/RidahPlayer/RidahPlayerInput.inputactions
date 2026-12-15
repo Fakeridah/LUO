@@ -155,6 +155,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "GravityShift",
+                    "type": "Button",
+                    "id": "ca6fba0c-f5a2-4856-8aac-f4b9722735b8",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -342,6 +352,17 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "PortalSecondary",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "ecfbc81b-af2a-45cb-9fc9-901276fe020b",
+                    "path": "<Keyboard>/q",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "GravityShift",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

@@ -241,6 +241,16 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
                     ""interactions"": """",
                     ""initialStateCheck"": false,
                     ""priority"": 0
+                },
+                {
+                    ""name"": ""GravityShift"",
+                    ""type"": ""Button"",
+                    ""id"": ""ca6fba0c-f5a2-4856-8aac-f4b9722735b8"",
+                    ""expectedControlType"": ""Button"",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false,
+                    ""priority"": 0
                 }
             ],
             ""bindings"": [
@@ -430,6 +440,17 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
                     ""action"": ""PortalSecondary"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""ecfbc81b-af2a-45cb-9fc9-901276fe020b"",
+                    ""path"": ""<Keyboard>/q"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": ""Keyboard"",
+                    ""action"": ""GravityShift"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         }
@@ -481,6 +502,7 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
         m_FirstRoom_PaintHold = m_FirstRoom.FindAction("PaintHold", throwIfNotFound: true);
         m_FirstRoom_PortalPrimary = m_FirstRoom.FindAction("PortalPrimary", throwIfNotFound: true);
         m_FirstRoom_PortalSecondary = m_FirstRoom.FindAction("PortalSecondary", throwIfNotFound: true);
+        m_FirstRoom_GravityShift = m_FirstRoom.FindAction("GravityShift", throwIfNotFound: true);
     }
 
     ~@RidahPlayerInput()
@@ -576,6 +598,7 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
     private readonly InputAction m_FirstRoom_PaintHold;
     private readonly InputAction m_FirstRoom_PortalPrimary;
     private readonly InputAction m_FirstRoom_PortalSecondary;
+    private readonly InputAction m_FirstRoom_GravityShift;
     /// <summary>
     /// Provides access to input actions defined in input action map "FirstRoom".
     /// </summary>
@@ -648,6 +671,10 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
         /// </summary>
         public InputAction @PortalSecondary => m_Wrapper.m_FirstRoom_PortalSecondary;
         /// <summary>
+        /// Provides access to the underlying input action "FirstRoom/GravityShift".
+        /// </summary>
+        public InputAction @GravityShift => m_Wrapper.m_FirstRoom_GravityShift;
+        /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
         public InputActionMap Get() { return m_Wrapper.m_FirstRoom; }
@@ -718,6 +745,9 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
             @PortalSecondary.started += instance.OnPortalSecondary;
             @PortalSecondary.performed += instance.OnPortalSecondary;
             @PortalSecondary.canceled += instance.OnPortalSecondary;
+            @GravityShift.started += instance.OnGravityShift;
+            @GravityShift.performed += instance.OnGravityShift;
+            @GravityShift.canceled += instance.OnGravityShift;
         }
 
         /// <summary>
@@ -774,6 +804,9 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
             @PortalSecondary.started -= instance.OnPortalSecondary;
             @PortalSecondary.performed -= instance.OnPortalSecondary;
             @PortalSecondary.canceled -= instance.OnPortalSecondary;
+            @GravityShift.started -= instance.OnGravityShift;
+            @GravityShift.performed -= instance.OnGravityShift;
+            @GravityShift.canceled -= instance.OnGravityShift;
         }
 
         /// <summary>
@@ -945,5 +978,12 @@ public partial class @RidahPlayerInput: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnPortalSecondary(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "GravityShift" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnGravityShift(InputAction.CallbackContext context);
     }
 }

@@ -1,6 +1,6 @@
 # LUO · GOKZ Unity 开发日志
 
-> 最近更新：2026-12-11
+> 最近更新：2026-12-14
 > 项目：`E:\Ridah\Unity\Projects\LUO`
 > 用途：给后续开发者/AI快速交接当前事实和下一步。只记录会影响工作的决定与变化，不重复堆叠运动公式和逐 tick 审计过程。
 
@@ -10,7 +10,7 @@
 - GOKZ 源码：本地快照 `ThirdParty/gokz-master`。
 - CS:GO 引擎源码：用户指定的本地目录 `ThirdParty/cstrike15_src-master`，对应 `perilouswithadollarsign/cstrike15_src` 泄漏源码；不是 Valve 官方 SDK。
 - MovementAPI：项目只有 `movementapi.inc` 接口声明，没有运行时实现源码。
-- 后续源码核对只使用以上本地文件；用户没有要求时不搜索网页。
+- 源码核对优先使用以上本地文件；本地资料缺失或用户要求时，补充官方网络源码并记录具体链接。
 
 ## 已定的运动实现
 
@@ -84,6 +84,16 @@
 - Runtime Console 使用 `ExternalPackages/net.peeweek.console`；GOKZ 命令通过 `GokzConsoleCommand` 接入，按 `~` 开关。命令名、别名和功能说明集中在可搜索的命令目录中，日志不重复列出逐条命令。
 - 控制台打开时暂停玩家输入并清空缓存按键，关闭时按打开前状态恢复；Console 清理路径也增加了初始化失败时的空引用保护。全局 `pause` 与包内已有命令冲突，GOKZ 暂停使用带命名空间的命令。
 - Unity 脚本编译通过；上述输入焦点和清理路径尚未在 Play Mode 验证。改动仅在本地工作区，未提交或推送。
+
+## GOKZ checkpoint 菜单与存点规则（2026-12-14）
+
+- `GokzHud` 的 TP 菜单改为英文、按文字收缩的 Source 风格半透明深色面板、屏幕最左侧垂直居中，默认开启；标题按传送次数显示 PRO/NUB 与计时，顶部独立计时已隐藏。按 GOKZ 高级菜单顺序提供 CP #N、TP #N、PC、NC、Pause/Resume、Start/Restart；按用户要求不显示/不提供 Undo，也不显示 `(STOPPED)`。`gokz menu [on|off|toggle]` 控制显示，菜单关/Console 开时数字键不执行菜单命令。
+- 普通 checkpoint 独立于 `GokzSaveLocation`，保存位置、视角角度、梯子法线与状态、地面状态和地面 Transform；checkpoint TP 不保存速度，并会清零角色 TP 前的当前速度。`saveloc/loadloc` 保持位置/旋转/速度语义。
+- 按官方 `gokz-core/teleports.sp`，存点只允许地面或梯子状态；运行计时中检查 AntiCheckpoint，并避免 bhop/teleport 刚触发时存点。读点没有必须落地限制。Source `Checkpoint` 结构含 origin/angles/ladder normal/onLadder/ground entity，不含 velocity。菜单依据 `gokz-hud/tp_menu.sp`；用户明确不要 Undo。
+- 本地能映射的触发来自 `GokzZone`：当前 bhop teleport 触发期间禁止存点，任意 teleport zone 进入后 0.15 秒禁止存点。Source 原生 `trigger_multiple` / ladder trigger 细粒度触碰跟踪未在 Unity GokzZone 中建模，是当前语义差异。
+- 本地菜单第 6 项在 Stopped 时显示 Start，执行 `restart`：回到 LUO 保存起点并立即重置/启动计时；Running/Paused/Finished 时显示 Restart 并作相同动作。官方菜单的 Start/Restart handler 只 teleport to start，通常由地图 start zone 启动计时；本地立即启动是为满足该项目菜单“开始计时”的需求所作适配。
+- Pause 不只跳过角色位置移动：`SurfCharacter.UpdateMovement` 暂停时会跳过整个固定运动 tick，避免冻结期间继续累积重力到缓存速度；计时停止增长但 HUD 继续显示 `(PAUSED)` 和暂停时的时间。
+- 修改涉及 `GokzHud.cs`、`GokzRuntime.cs`、`GokzPlayerFeatures.cs`、`GokzTpAngleFix.cs`、`SurfCharacter.cs`、`GokzConsoleCommand.cs`、`MoveData.cs`。当前只做源码/文本检查；未启动 Unity、未运行编译或 Play Mode，屏幕布局、按键冲突、暂停恢复及 checkpoint 落地/梯子状态尚未实测。未提交或推送。
 
 ## 项目代码导航 MCP（2026-12-11）
 

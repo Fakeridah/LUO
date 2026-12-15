@@ -6,14 +6,14 @@ UI 分布在玩家 Prefab、`RidahUI`、武器 Canvas、外部 Game Options 包�
 
 | 界面 | 代码与资源 | 数据/配置 |
 | --- | --- | --- |
-| GOKZ 中央信息、速度、顶部计时、跳跃统计 | `RidahPlayer/Movement/GokzHud.cs`；组件序列化在 `RidahPlayer/Prefabs/Player.prefab` 的武器 UI `Canvas.prefab` 实例上 | `LZM` 速度、起跳速度和 Perf 标记；`GokzRuntime` 计时；`GokzPlayerFeatures` 的 `JumpCompleted` / `CommandCompleted`；`GokzProfile` 的显隐选项 |
-| GOKZ 传送菜单 | `GokzHud.EnsureCheckpointMenu` 运行时创建纯文字菜单，锚定屏幕左侧垂直中部；菜单文字为英文并每 0.1 秒刷新计时和可用状态 | `gokz menu [on|off|toggle]` 控制显示；菜单开且控制台关时数字键 `1` Checkpoint、`2` Teleport、`3/4` Prev/Next CP、`5` Pause/Resume、`6` Start/Restart；没有 Undo 项 |
+| GOKZ 中央信息、速度、跳跃统计 | `RidahPlayer/Movement/GokzHud.cs`；组件序列化在 `RidahPlayer/Prefabs/Player.prefab` 的武器 UI `Canvas.prefab` 实例上 | `LZM` 速度、起跳速度和 Perf 标记；`GokzRuntime` 计时；`GokzPlayerFeatures` 的 `JumpCompleted` / `CommandCompleted`；`GokzProfile` 的显隐选项 |
+| GOKZ 传送菜单 | `GokzHud.EnsureCheckpointMenu` 运行时创建紧贴文字尺寸的半透明深色面板，锚定屏幕最左侧垂直中部；默认开启，英文菜单显示 PRO/NUB 类型与计时，暂停时保持计时值。项目缩写为 `CP #N`、`TP #N`、`PC`、`NC`，不显示 `(STOPPED)`；没有屏幕顶部独立计时器 | `gokz menu [on|off|toggle]` 控制显示；菜单开且控制台关时数字键 `1` CP、`2` TP、`3` PC、`4` NC、`5` Pause/Resume、`6` Start/Restart；没有 Undo 项 |
 | 旧速度 Text | `LZM.UpdateSpeedText`，`Assets/Ridah/RidahPlayer/HUD/SpeedTextManager.prefab` 及玩家 Canvas 中 `SpeedText` | 读取 `GraphicOption.displaySpeed`，显示 XZ 水平速度 |
 | 传送门准星与武器 UI | `RidahWeapons/Portal/Scripts/Crosshair.cs`、`RidahWeapons/UI/Canvas.prefab`、`RidahWeapons/Portal/Prefabs/Prefabs/CrossHair.prefab` | 门放置状态/武器 UI；需按当前 Prefab 引用确认实际实例 |
 
-`GokzHud` 的 `speedText` 序列化引用目前为空，`EnsureUi` 会从子对象 `SpeedText` 查找，并生成缺失的信息、计时与统计 Text。`LZM.UpdateSpeedText` 也会写旧速度 Text；排查速度数字、显隐或颜色互相覆盖时，应同时检查两个写入路径和实际引用，不只修改 `GokzHud`。`GokzHud` 使用 `GokzProfile` 时，中央面板开着与底部独立速度 Text 的显示条件不同，详见 `UpdateHudText`。
+`GokzHud` 的 `speedText` 序列化引用目前为空，`EnsureUi` 会从子对象 `SpeedText` 查找，并生成缺失的信息与统计 Text；已有的独立 `timerText` 会被隐藏，不会再自动创建顶部计时。`LZM.UpdateSpeedText` 也会写旧速度 Text；排查速度数字、显隐或颜色互相覆盖时，应同时检查两个写入路径和实际引用，不只修改 `GokzHud`。`GokzHud` 使用 `GokzProfile` 时，中央面板开着与底部独立速度 Text 的显示条件不同，详见 `UpdateHudText`。
 
-该传送菜单沿用 GOKZ 高级菜单的功能顺序并按用户要求移除 Undo。SourceMod 的 Start/Restart 只请求传送到起点；本地第 6 项调用 `restart`，会传送到 LUO 当前记录的起点并立即重置/启动本地计时器。SourceMod 菜单本身不含独立计时开始命令，因此这是为本地计时流程作的适配。UI 样式、字段和行为差异见 [GAMEPLAY_AND_EVENTS.md](GAMEPLAY_AND_EVENTS.md)。
+该传送菜单沿用 GOKZ 高级菜单的功能顺序并按用户要求移除 Undo。SourceMod 的 Start/Restart 只请求传送到起点；本地第 6 项调用 `restart`，会传送到 LUO 当前记录的起点并立即重置/启动本地计时器。SourceMod 菜单本身不含独立计时开始命令，因此这是为本地计时流程作的适配。独立屏幕顶部计时已隐藏，面板标题按本地传送次数显示 `PRO` 或 `NUB`。UI 样式、字段和行为差异见 [GAMEPLAY_AND_EVENTS.md](GAMEPLAY_AND_EVENTS.md)。
 
 ## 两套设置存储
 
@@ -32,7 +32,7 @@ UI 分布在玩家 Prefab、`RidahUI`、武器 Canvas、外部 Game Options 包�
 | `AnisotropicSetting`、`CustomDownRefreshRate` | `GraphicOption.anisotropicFiltering`、`refreshRate`；前者还控制目标帧率下拉框可交互状态 |
 | `GameVolumeSlider`、`BGMVolumeSlider`、`ShootVolumeSlider` | `GraphicOption` 音量及 `AudioOption.Apply`；BGM/射击 Slider 当前读写字段不一致，见 [RENDERING_AND_AUDIO.md](RENDERING_AND_AUDIO.md) |
 
-静态搜索当前只找到 `GraphicOption.middleWheelJump` 与 `autoBhop` 被各自 Toggle 读写；`LZM.IsWheelUp` 没有读取前者，`SourceMovementCore` 使用的是 `GokzModeSettings.autoBhop`。因此这两个旧设置与当前运动入口的连接不能按 UI 名称推断。若要让设置真正控制运动，需要先确定这是否符合 KZTimer 目标，再修改运行逻辑并验证。
+当前 `RidahPlayerInput` 的 `FirstRoom` 图使用 `Q` 绑定 `GravityShift`，由 `LZM` 读取；控制台打开时忽略该按键。它与场景 `PlayerAction.GravityShift` 共用重力切换逻辑。静态搜索当前只找到 `GraphicOption.middleWheelJump` 与 `autoBhop` 被各自 Toggle 读写；`LZM.IsWheelUp` 没有读取前者，`SourceMovementCore` 使用的是 `GokzModeSettings.autoBhop`。因此这两个旧设置与当前运动入口的连接不能按 UI 名称推断。若要让设置真正控制运动，需要先确定这是否符合 KZTimer 目标，再修改运行逻辑并验证。
 
 ## 输入重绑定与其它界面
 
@@ -42,3 +42,19 @@ UI 分布在玩家 Prefab、`RidahUI`、武器 Canvas、外部 Game Options 包�
 - `RidahAudio/Scripts/Cues/SubtitleManager.cs` 显示 TMP 字幕，接收暂停/恢复消息；详细音频路径见 [RENDERING_AND_AUDIO.md](RENDERING_AND_AUDIO.md)。
 
 改 UI 时先确认目标是场景中序列化的组件、嵌套 Prefab，还是 `Awake`/`EnsureUi` 动态生成的对象；动态对象不能只靠编辑 Prefab 修复。修改绑定要检查 PlayerPrefs 中已有 override 对测试结果的影响。
+
+## LUO 游戏框架 UI 与设置接线
+
+`Assets/Ridah/GameFramework/LuoGameUI.cs` 在常驻 `LuoGameServices` 上创建一套 Screen Space Overlay Canvas。页面包含主菜单、章节/关卡、进入设置、游玩 HUD、暂停、结算、全局设置、图鉴、记录、技术说明、确认、加载和错误恢复。UI 自带滚动目录、分类折叠、检索、收藏、返回栈和页面淡入；开启“减少过渡动画”时跳过淡入。取消/返回音和普通点击音由一个常驻 AudioSource 合成。
+
+框架 UI 的 TMP 文本使用项目默认拉丁字体，并将 `Resources/LuoCjkFont`（由 `SIMKAI.TTF` 创建的动态 TMP 字体资产）设为中文回退；`UnityEngine.UI.Text` 加载文字使用 Unity 的 `LegacyRuntime.ttf`。不要用已失效的内置字体名 `Arial.ttf`，否则 `Awake` 会在完成画布与其他 UI 对象创建前抛异常。若 TMP 字体缺少 CJK 字形，中文会显示为空白或方框。修复后已通过 Unity CLI 编译、字体资源审计，并在 `MainMenu` Play Mode 截图确认中文可见；其他页面和分辨率仍待检查。
+
+- 游戏入口和暂停界面共用同一份全局设置。设置页先编辑副本，按“应用”后写入 `PlayerPrefs` 中的 `LUO.GameFramework.Settings.v2`，并读取 v1 做兼容迁移；取消丢弃草稿，默认值仍需应用才保存。进度另存在 `Application.persistentDataPath/LUO/Progress.json`，不混入目录资源。
+- 显示/图形设置应用到 Unity `QualitySettings`、`Screen.SetResolution`，主/音乐/效果音接入 `AudioListener.volume`、旧 `GraphicOption` 偏好和 `GameOption.Get<AudioOption>().Apply()`。每关的抗锯齿覆盖在目标场景活动后应用，离开关卡时恢复最新全局偏好。
+- 速度和计时开关调用目标场景中的 `GokzProfile.SetSpeedText/SetTimerText`；移动统计映射到 `SetJumpstatsEnabled/SetShowStrafeStats`。场景 `GokzProfile.StorageKey` 读取 `SceneManager.GetActiveScene().path`，所以新框架在完整路径加载成为 Active Scene 后才应用关卡配置。SpeedText 与 GokzHud 的项目既有双写路径仍以旧 UI 文档中的说明为准；本框架不重写玩家 HUD。
+- 玩家输入重绑定使用 `Resources/LuoPlayerActions.inputactions` 副本的 `InputSystem` override JSON，并写入框架设置；同时兼容项目 `RebindSaveLoad` 使用的 PlayerPrefs 键 `rebinds`。进入关卡时把同一 JSON 应用到现有 `PlayerInput`。暂停和结算时停用该输入，恢复时再启用；文字输入期间不处理 Escape 返回。
+- `LuoGameServices` 监听 `ConsoleUtility.Console.onConsoleToggle`，并逐帧检查 HeneGames `DialogueUI`/`SpeakSelfUI` 当前管理器。游戏游玩中这些外部输入上下文会停用 `PlayerInput`、GOKZ 玩家快捷功能和重置热键，并隐藏检查点数字菜单；关闭后按进入前记录恢复。切场景前也会先屏蔽原关卡输入。框架 Canvas 在外部上下文激活时不接收点击或 Escape，重绑定会取消，避免同一按键同时操作游戏和界面。
+- 当 Gameplay Ingredients `SubtitleManager` 没有配置文本目标时，框架给它补齐常驻 Canvas 文本目标，并增加“显示字幕”开关；字幕仍由现有 `AudioManager.PlayCueAsset`/`SubtitleManager.PlaySubtitles` 驱动。暂停/恢复经 `Messager` 发出 `PAUSE`/`UNPAUSE`，和 GOKZ 暂停计时、音频管理一起衔接。
+- 准星、传送门菜单和 GOKZ 中央信息继续使用现有 Player Prefab、武器 Canvas 与 `GokzHud`。框架 HUD 只新增章节编号、操作提示、可选移动向量数据和技术信息，不另造速度或计时显示源。
+
+Editor CLI 编译与场景静态结构审计已通过。没有进入 Play Mode，因此本节记录的是代码和序列化资源接线；运行中的鼠标导航、字幕显示、各分辨率裁切、音量曲线和输入重绑定仍待实测。

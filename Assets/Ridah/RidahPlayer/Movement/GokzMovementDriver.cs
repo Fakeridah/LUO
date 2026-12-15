@@ -28,6 +28,11 @@ namespace RidahFPS.Controllers
 
         public void SetMode(GokzMode mode) => _core.SetMode(mode);
         public void EnableSourceCollision(IGokzMovementPlayer player) => _core.EnableSourceCollision(player);
+        public void HandleGravityDirectionChange(
+            IGokzMovementPlayer player,
+            Vector3 oldMovementUp,
+            Vector3 newMovementUp) =>
+            _core.HandleGravityDirectionChange(player, oldMovementUp, newMovementUp);
         public void DisableSourceCollision(IGokzMovementPlayer player) => _core.DisableSourceCollision(player);
         public void Move(IGokzMovementPlayer player) => _core.Move(player);
         public void Process(IGokzMovementPlayer player) => _core.Process(player);
