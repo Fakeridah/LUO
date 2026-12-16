@@ -38,37 +38,12 @@ namespace LUO.GameFramework.Editor
             if (AssetDatabase.LoadAssetAtPath<GameObject>(ShellPath) != null)
                 return "Menu prefab assets already exist. Existing editable assets were left unchanged.";
 
-            BuildLevelCard();
-            BuildPagePrefab(HomePath, "HomeView", CreateHomePage);
-            BuildPagePrefab(ChaptersPath, "ChapterBrowserView", CreateChapterPage);
-            BuildPagePrefab(SettingsPath, "SettingsView", CreateSettingsPage);
-            BuildSettingsRow();
-            BuildShell();
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            return "Created editable menu pages, chapter card and Resources/Menu/LuoMenuShell.prefab.";
+            return LegacyMenuPrefabBuilder.RebuildLegacyMenuAssets();
         }
 
         public static string RebuildEditableMenuPrefabs()
         {
-            if (EditorApplication.isPlaying)
-                throw new System.InvalidOperationException("Exit Play Mode before rebuilding menu prefabs.");
-
-            EnsureFolder("Assets/Ridah/GameFramework", "UI");
-            EnsureFolder("Assets/Ridah/GameFramework/UI", "Menu");
-            EnsureFolder(Root, "Scripts");
-            EnsureFolder(Root, "Editor");
-            EnsureFolder(Root, "Prefabs");
-            EnsureFolder("Assets/Ridah/GameFramework/Resources", "Menu");
-            BuildLevelCard();
-            BuildPagePrefab(HomePath, "HomeView", CreateHomePage);
-            BuildPagePrefab(ChaptersPath, "ChapterBrowserView", CreateChapterPage);
-            BuildPagePrefab(SettingsPath, "SettingsView", CreateSettingsPage);
-            BuildSettingsRow();
-            BuildShell();
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            return "Regenerated editable menu pages, chapter card and settings row in place. Existing asset GUIDs were retained.";
+            return LegacyMenuPrefabBuilder.RebuildLegacyMenuAssets();
         }
 
         [MenuItem("LUO/Menu/Import Legacy 3D Background")]
@@ -108,6 +83,14 @@ namespace LUO.GameFramework.Editor
             var backgroundScene = EditorSceneManager.OpenScene(BackgroundScenePath, OpenSceneMode.Additive);
             foreach (var root in backgroundScene.GetRootGameObjects())
                 if (root.name != "SceneObject" && root.name != "ViewCamera") Object.DestroyImmediate(root);
+
+            // The host MainMenu scene owns the active AudioListener. This copied
+            // background keeps its camera for the legacy composition, but must not
+            // introduce a second listener when loaded additively.
+            var backgroundCamera = backgroundScene.GetRootGameObjects().FirstOrDefault(x => x.name == "ViewCamera");
+            if (backgroundCamera == null) throw new System.InvalidOperationException("Copied background lost its ViewCamera root.");
+            var duplicateListener = backgroundCamera.GetComponent<AudioListener>();
+            if (duplicateListener != null) Object.DestroyImmediate(duplicateListener);
 
             var artRoot = backgroundScene.GetRootGameObjects().FirstOrDefault(x => x.name == "SceneObject");
             if (artRoot == null) throw new System.InvalidOperationException("Copied background lost its SceneObject root.");

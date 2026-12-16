@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Rendering.Universal;
+using LUO.GameFramework;
 
 namespace GameOptionsUtility.URP
 {
@@ -8,17 +9,31 @@ namespace GameOptionsUtility.URP
     public class URPAntiAliasingDropdown : MonoBehaviour
     {
         public bool ApplyImmediately = true;
+        [SerializeField] private LuoLegacySettingsPanel settingsDraft;
+
         private void OnEnable()
         {
             var dropdown = GetComponent<Dropdown>();
-            InitializeEntries(dropdown);
+            settingsDraft = FindSettingsDraft();
+            if (settingsDraft != null)
+            {
+                var snapshot = settingsDraft.GetSettingsDraftSnapshot();
+                if (snapshot != null) dropdown.SetValueWithoutNotify(snapshot.legacyAntiAliasing);
+            }
+            else
+            {
+                InitializeEntries(dropdown);
+            }
+
+            dropdown.onValueChanged.RemoveListener(UpdateOptions);
             dropdown.onValueChanged.AddListener(UpdateOptions);
-            UpdateOptions(dropdown.value);
+            if (settingsDraft == null) UpdateOptions(dropdown.value);
         }
 
         private void OnDisable()
         {
-            GetComponent<Dropdown>().onValueChanged.RemoveListener(UpdateOptions);
+            var dropdown = GetComponent<Dropdown>();
+            if (dropdown != null) dropdown.onValueChanged.RemoveListener(UpdateOptions);
         }
 
         public void InitializeEntries(Dropdown dropdown)
@@ -33,11 +48,23 @@ namespace GameOptionsUtility.URP
 
         void UpdateOptions(int value)
         {
+            settingsDraft = FindSettingsDraft();
+            if (settingsDraft != null)
+            {
+                settingsDraft.TryUpdateSettingsDraft(s => s.legacyAntiAliasing = value);
+                return;
+            }
+
             var option = GameOption.Get<URPCameraOption>();
             option.antiAliasing = (AntialiasingMode)value;
 
             if (ApplyImmediately)
                 option.Apply();
+        }
+
+        private LuoLegacySettingsPanel FindSettingsDraft()
+        {
+            return settingsDraft != null ? settingsDraft : GetComponentInParent<LuoLegacySettingsPanel>(true);
         }
     }
 

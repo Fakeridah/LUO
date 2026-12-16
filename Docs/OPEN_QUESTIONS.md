@@ -1,9 +1,11 @@
 # 待验证事项与交接
 
-以下是带日期的交接状态，**不是**本次运行后确认仍存在的全部缺陷。最近一次静态核对为 2026-12-14；未运行 Unity 或 Play Mode。处理时先复现并更新状态，避免依据过期日志覆盖已经有效的实现。
+以下是带日期的交接状态，**不是**本次运行后确认仍存在的全部缺陷。菜单于 2026-12-15 通过 Unity CLI 做过有限运行检查；玩家运动与本表其他主题没有随之复测。处理时先复现并更新状态，避免依据过期日志覆盖已经有效的实现。
 
 | 主题 | 当前可确认的边界 | 下一次需要的证据 |
 | --- | --- | --- |
+| 菜单视觉与页面验收 | 2026-12-16 MainMenu Play Mode 显示旧彩色玻璃背景、中文文字；8 个运行入口/Prefab 根的递归依赖均在 `Assets/Ridah/`。设置页中英切换已实测全屏、质量、抗锯齿、帧率下拉选项即时本地化，并验证全屏模式选择/取消。StandaloneWindows64 Player 构建成功，BuildReport 0 错误、886 条警告；Editor Console ground truth 最后一次采样为 0 错误、235 条警告。页面导航与 A/B/C、暂停、结算、返回记录见 `Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md` | 尚未完成旧版同机位对照、2560×1080、完整键鼠/手柄与语言矩阵、干净检出。不要把已实现页面误报成整张验收表全部通过 |
+| FirstRoom URPSample WaterCausticsDecal Shader Graph | 旧 Console 历史曾有 `_DECAL_NORMAL_BLEND_LOW` 重复 directive 错误，属于 `FirstRoom/Level_8/URPSample`。本次保护原地图未编辑；最终 StandaloneWindows64 构建报告 0 错误，当前菜单运行无错误 | 若以后安排 URPSample 清理，单独检查 Shader Graph pragma 生成和材质结果，并保留原地图外观 |
 | 运行模式与 KZTimer 目标 | `Player.prefab` 当前 `mode: 1`，代码枚举定义 `1 = SimpleKz`、`2 = KzTimer`；这是已确认的配置差异 | 核对当前场景实例是否覆盖 Prefab 值、运行时 `GokzRuntime.Mode` 和预期测试模式；之后再解释速度结果 |
 | 旧设置与运动入口 | `GraphicOption.middleWheelJump/autoBhop` 在设置 UI 中读写，当前 `LZM.IsWheelUp` 和 `SourceMovementCore` 分别走直接滚轮输入与 `GokzModeSettings.autoBhop` | 确认用户希望旧 Toggle 控制哪些模式，再按模式规则接线并实测；不能先假定 UI 开关已生效 |
 | 音量 Slider | `BGMVolumeSlider`、`ShootVolumeSlider` 初始化读分类音量，却在回调中写 `gameVolume`；代码读写不一致 | 检查场景 UI 引用、实际分类音源和 PlayerPrefs 后修复对应写入 |

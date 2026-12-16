@@ -1,10 +1,29 @@
 # LUO 旧菜单外观与现有关卡整合清单
 
-2026-12-15 · 接续 F01–F14 · 本次为静态审查和任务拆分，所有实施项待办。
+> 新一轮菜单改造按 [菜单视觉定稿与 Unity 实施清单](MENU_UI_HANDOFF.md) 执行。下文记录旧版实施和回归，旧版外观要求已由两张定稿取代。
+
+2026-12-16 · 接续 F01–F14 · M01–M07 已实施并有限运行；M08 的菜单依赖闭包、背景贴图核对和 Windows Player 构建已完成，完整回归仍部分待验。下方复选项是完整验收标准；未满足的宽屏、语言/输入矩阵和干净检出仍保留未勾状态。
+
+## 当前执行状态
+
+| 任务 | 实施状态 | 已核实范围 / 尚未完成 |
+| --- | --- | --- |
+| M01 基线 | 基线已记录 | 目录、场景、设置和工作区边界有记录；缺少旧菜单运行态同机位截图 |
+| M02 文字 | 根因已修，部分运行确认 | 旧 `Arial.ttf` 路径使 `LuoGameUI.Awake()` 中断；替换为 `LegacyRuntime.ttf`，TMP 加 SIMKAI CJK 回退。中文在新菜单可见；设置页中英切换已验证，尚未完成全页面语言、构建字体矩阵 |
+| M03 旧视觉样板 | 已实施 | 旧 MainMenu 3D 背景、主页层级、横向卡片和 Options 分页移植为可编辑 Prefab；仍缺旧版/新版同机位对照和长文本全尺寸验收 |
+| M04 框架接入 | 已实施并运行 | 仍由 `LuoGameUI`/`LuoGameServices` 驱动页面栈和业务；独立 Prefab 根不在 `Render()` 清理区。Main、选关、设置入口及回退流程已运行 |
+| M05 目录与卡片 | 已实施并运行 | 分类、章节和 A/B/C 按稳定 ID 绑定；卡片横向切换；未发布项保留且不能开始。空目录、热键/手柄和大量条目边界未测 |
+| M06 加载与返回 | 已实施并运行 | A/B/C 进入、暂停/恢复、C 结算、返回选关已走现有服务。加载失败、锁定绕过、冷启动继续和检查点恢复仍未完整回归 |
+| M07 设置/图鉴/记录 | 已实施并有限运行 | 使用旧 Options 的分组和下拉控件；主页/暂停设置入口、草稿取消；图鉴搜索/筛选、记录和收藏页接入。英文开关切换后全屏、质量、抗锯齿、帧率下拉选项已实测即时本地化；所有旧字段实际消费者、完整语言矩阵与重绑定流程未验完 |
+| M08 依赖与回归 | 部分完成 | MainMenu、MenuBackground、菜单 Shell 和 5 个页面 Prefab 的递归依赖都位于 `Assets/Ridah/`；旧背景的本地贴图覆盖已在 MainMenu Play Mode 实测。StandaloneWindows64 Player 构建成功，BuildReport 0 错误、886 条项目/依赖警告。仍未做干净检出、2560×1080 和完整输入/语言矩阵；最后一次 Editor Console ground truth 采样（05:13 CST）为 0 错误、235 条警告 |
+
+运行证据（本机 `Temp/UIReview/`，被 Git 忽略，不随仓库分发）：主页最终背景 `MenuFinal1280.png`，选关 `ChaptersAfterFix1920.png`，设置 `LegacySettingsFinal1280.png` / `LegacySettingsRestore1920.png`，中英设置 `LegacySettingsChineseVerified1280.png` / `LegacySettingsEnglishVerified1280.png`，图鉴 `LegacyAtlas1920.png`，记录 `LegacyRecords1920.png`，A/B/C `TestA.png`、`TestB.png`、`TestC.png`，结算/返回 `TestCResults.png`、`ReturnFromResults.png`。验证分辨率为 1280×720 与 1920×1080；没有 2560×1080 的证据。
+
+2026-12-16 Unity CLI 最终状态：`compilationFailed=false`、`compiling=false`；Play Mode 已停止，活动 MainMenu 场景 `isDirty=false`。Editor Console ground truth 最后一次采样（05:13 CST）为 0 错误、235 条警告。StandaloneWindows64 Player 构建成功，BuildReport 为 0 错误、886 条警告。中英切换和下拉选择/取消测试没有应用设置草稿，`Progress.json` SHA256 与测试前一致。Console 未清理；完整回归仍有 2560×1080、输入/语言矩阵和干净检出待验。
 
 ## 给接手对话
 
-> 阅读 AGENTS.md、Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md 和 Docs/UI_AND_SETTINGS.md。按 M01 起执行本清单。以旧 MainMenu 的场景构图、主菜单和横向选关为视觉基准，保留 GameFramework 当前目录、设置、图鉴、记录、加载与存档。只在 Assets/Ridah 下制作独立的菜单资源和绑定，禁止直接编辑旧场景、旧 Prefab、关卡场景、目录数据和存档格式。先完成一份能在 Inspector 编辑的主菜单和选关样板并核对文字，再推广到其他页面。每次交接写明完成编号、文件、验证证据和下一步。不要重新执行 F01–F14 的资源生成流程。
+> 阅读 AGENTS.md、Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md 和 Docs/UI_AND_SETTINGS.md。先读取“当前执行状态”，只继续未完成的 M08 验收缺口；不要重做 M01–M07 或 F01–F14。保留旧 MainMenu 的场景构图、主菜单、横向选关与 Options 控件，以及 GameFramework 当前目录、设置、图鉴、记录、加载和存档。保护旧场景、关卡场景、目录数据与存档格式；每次交接写明完成项、文件和运行证据。
 
 首选方案是沿用现有 Bootstrap 和 MainMenu 入口，**在当前菜单场景中使用独立的旧风格视图副本**。优先保留用户认可的功能。旧单张关卡卡片继续作为操作单位，多关章节有明确的章节归属。后续如要让旧地图也进入目录，见文末独立任务 X01。
 
@@ -13,7 +32,7 @@
 | 对象 | 本机核对结果 | 实施边界 |
 | --- | --- | --- |
 | 启动与切换 | 构建入口为 GameFramework/Scenes/Bootstrap.unity，菜单是同目录的 MainMenu.unity。LuoMainMenuRuntime.Start 会获取服务、设置目录，非加载时显示主页 | 保留当前场景路径、GUID、入口组件和加载流程。不要把两个同名 MainMenu 场景同时加载 |
-| 内容 | [LuoGameCatalog.asset](../Resources/LuoGameCatalog.asset) 有 2 个分类、3 个章节、3 个可玩测试关、1 个未发布占位 | 保留四层数据、原有排序、状态、场景与 ID。目录完整性按实际资源评估，不能以旧菜单按钮数或知识索引行数代替 |
+| 内容 | [LuoGameCatalog.asset](../Resources/LuoGameCatalog.asset) 有 2 个分类、2 个章节、3 个可玩测试关、1 个未发布占位 | 保留四层数据、原有排序、状态、场景与 ID。目录完整性按实际资源评估，不能以旧菜单按钮数或知识索引行数代替 |
 | 现有 UI | [LuoGameUI.cs](../LuoGameUI.cs) 同时负责页面栈、数据绑定、输入和运行时控件。Render 会销毁 body 的子对象并重建页面；BuildCanvas 创建排序 100 的 Overlay、不透明背景和近乎不透明的窗口 | 保留导航和业务。独立挂载可编辑视图，控制遮挡。不要把固定 Prefab 放进每次刷新的销毁区 |
 | 加载与进度 | [LuoGameServices.cs](../LuoGameServices.cs) 创建常驻 UI 并管理场景切换、输入与存档。旧按钮发送 StartLevelN，收发闭环尚未验证 | StartLevel、ContinueGame 等现有服务是唯一执行入口。旧 GPI 页面状态、启动消息、旧完成图标和管理器不再驱动新视图。底层现有 GPI 加载器保留 |
 | 文字 | 主界面使用 TMP，CreateFrameworkFont 组合默认字体与 Resources/LuoCjkFont；加载状态与百分比另用 LegacyRuntime.ttf。旧主按钮、卡片、返回键也有不同字体链 | 用户报告缺字或无字，尚未复现原因。分别检查文本值、可见性、布局和字形。不能仅凭中文字体文件存在判定修好 |
@@ -131,13 +150,13 @@
 
 | 范围 | 通过标准 | 证据 |
 | --- | --- | --- |
-| 外观 | 旧版与新版主页、单关、多关、设置、图鉴对照。1280×720、1920×1080、2560×1080 检查边缘、遮挡和文字 | 待验 |
-| 文字 | 中英切换、长名称、空搜索、中文输入、加载进度、重开菜单，无空白、方框、重叠或裁切 | 待验 |
-| 导航 | 鼠标、拖动、方向键、确认、Esc；快速切页和重复进入退出三轮不重复回调 | 待验 |
-| 内容 | 原分类、章节、关卡 ID 与层级完整；占位不冒充可玩；卡片、场景与成绩一一对应 | 待验 |
-| 游玩 | 真正从 Bootstrap 启动，进入 A、B、C，检查出生、检查点、结束、下一关、暂停、重试、返回 | 待验 |
-| 存档 | 使用隔离测试数据，旧记录能读，设置取消不写入，重启后继续、收藏、成绩和重绑正确 | 待验 |
-| 依赖 | 菜单新增自有依赖全部位于 Assets/Ridah，旧文件保持原样，干净检出或隔离构建无缺失脚本、材质或字体 | 待验 |
+| 外观 | 旧式主菜单、选关、设置、图鉴和记录已在 1280×720 / 1920×1080 运行检查；缺少旧版同机位对照及 2560×1080 | 部分通过 |
+| 文字 | 中文主菜单和设置文字可见；中英切换、长名称、中文输入、加载文本全矩阵未验 | 部分通过 |
+| 导航 | 鼠标路径的分类/章节/卡片、设置、图鉴/记录及 A/B/C 返回路径已运行；键盘/手柄、快速反复三轮未验 | 部分通过 |
+| 内容 | 目录保持 2 分类、2 章节、3 个可玩关和 1 个未发布占位；占位不能开始，A/B/C 场景流程已测 | 部分通过 |
+| 游玩 | A/B/C 加载、暂停/恢复、C 结算和返回选关已测；Bootstrap 冷启动、重试与检查点恢复完整链未验 | 部分通过 |
+| 存档 | 运行测试期间 Progress.json 哈希未变；设置草稿取消已测。隔离数据重启、旧记录迁移和重绑定矩阵未验 | 部分通过 |
+| 依赖 | 8 个菜单场景/Prefab 入口递归依赖均在 Assets/Ridah；StandaloneWindows64 Player 构建 0 错误 | 部分通过（干净检出未执行） |
 
 ## X01　可选的旧地图接入，单独排期
 
@@ -151,3 +170,5 @@
 | 日期 / 任务 | 文件与实际完成内容 | 证据及剩余问题 |
 | --- | --- | --- |
 | 2026-12-15 / 规划 | 本清单，Docs 导航 | 静态核对附件、序列化与代码。未运行、未迁移。下一步 M01 |
+| 2026-12-16 / M08 背景依赖与 Player 构建 | `MenuBackground.unity`、`LuoMenuLocalLightmapOverride.cs`、本地旧光照贴图、9 个体积组件的编辑器引用隔离、CubemapFog/kMotion shader 兼容；对应 `Docs/` 记录 | Unity CLI 重编译成功；MainMenu Play Mode 截图 `Temp/UIReview/MenuFinal1280.png` 可见旧彩色玻璃与中文菜单；8 个菜单根依赖闭包无 `Assets/Ridah/` 外项目资源。StandaloneWindows64 Player 构建成功，0 错误、886 条警告。剩余干净检出、2560×1080、语言/输入完整矩阵 |
+| 2026-12-16 / 设置页双语下拉修复与验证 | `LuoLegacySettingsPanel.cs`、`Docs/UI_AND_SETTINGS.md`、本清单；选项根据设置草稿语言刷新，项目质量档本地化，英文长标签缩短 | Unity Play Mode 中中/英文选项及即时切换已确认；通过 EventSystem 指针事件打开全屏下拉、选中“最大化窗口”，再取消并确认草稿恢复、PlayerPrefs 不变。进度存档 SHA256 未变。截图 `LegacyDropdownOpenPlay.png`、`LegacySettingsChineseVerified1280.png` / `LegacySettingsEnglishVerified1280.png`。构建 0 错误、886 条警告；最后一次 Console ground truth 采样（05:13 CST）为 0 错误、235 条警告。完整宽屏、语言/输入矩阵与干净检出仍待验 |

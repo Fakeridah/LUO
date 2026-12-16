@@ -45,11 +45,13 @@ UI 分布在玩家 Prefab、`RidahUI`、武器 Canvas、外部 Game Options 包�
 
 ## LUO 游戏框架 UI 与设置接线
 
-`Assets/Ridah/GameFramework/LuoGameUI.cs` 在常驻 `LuoGameServices` 上创建一套 Screen Space Overlay Canvas。页面包含主菜单、章节/关卡、进入设置、游玩 HUD、暂停、结算、全局设置、图鉴、记录、技术说明、确认、加载和错误恢复。UI 自带滚动目录、分类折叠、检索、收藏、返回栈和页面淡入；开启“减少过渡动画”时跳过淡入。取消/返回音和普通点击音由一个常驻 AudioSource 合成。
+`LuoGameUI` 的 `Notification` 显示设置保存等短暂提示。通知的 Image 和 CanvasGroup 禁用射线拦截，避免透明或显示中的提示遮挡菜单按钮。
+
+`Assets/Ridah/GameFramework/LuoGameServices.cs` 创建常驻 UI/EventSystem。`LuoGameUI` 保留页面栈、数据查询、设置事务、暂停、结算、加载与错误恢复；主页、分类/章节/关卡、全局设置，以及图鉴和记录由独立、可在 Inspector 编辑的 Prefab 绘制。菜单 Prefab 使用旧 MainMenu 的 3D 背景、标题和按钮布局，选关使用旧式横向卡片浏览，设置沿用旧 Options 的 Graphic/Control/Audio 分页、下拉框和控件层级。新功能通过 `LuoMenuPrefabView`、`LuoLegacySettingsPanel` 和 `LuoLegacyUtilityPanel` 绑定目录/设置服务；固定 Prefab 与每次 `Render()` 重建的动态区域分开。其余页面继续走框架运行时控件作为回退。取消/返回音和普通点击音由常驻 AudioSource 合成。
 
 框架 UI 的 TMP 文本使用项目默认拉丁字体，并将 `Resources/LuoCjkFont`（由 `SIMKAI.TTF` 创建的动态 TMP 字体资产）设为中文回退；`UnityEngine.UI.Text` 加载文字使用 Unity 的 `LegacyRuntime.ttf`。不要用已失效的内置字体名 `Arial.ttf`，否则 `Awake` 会在完成画布与其他 UI 对象创建前抛异常。若 TMP 字体缺少 CJK 字形，中文会显示为空白或方框。修复后已通过 Unity CLI 编译、字体资源审计，并在 `MainMenu` Play Mode 截图确认中文可见；其他页面和分辨率仍待检查。
 
-- 游戏入口和暂停界面共用同一份全局设置。设置页先编辑副本，按“应用”后写入 `PlayerPrefs` 中的 `LUO.GameFramework.Settings.v2`，并读取 v1 做兼容迁移；取消丢弃草稿，默认值仍需应用才保存。进度另存在 `Application.persistentDataPath/LUO/Progress.json`，不混入目录资源。
+- 游戏入口和暂停界面共用同一份全局设置。设置页先编辑副本，按“应用”后写入 `PlayerPrefs` 中的 `LUO.GameFramework.Settings.v3`，依次兼容读取 v2、v1 与旧字段；取消丢弃草稿，默认值仍需应用才保存。进度另存在 `Application.persistentDataPath/LUO/Progress.json`，不混入目录资源。
 - 显示/图形设置应用到 Unity `QualitySettings`、`Screen.SetResolution`，主/音乐/效果音接入 `AudioListener.volume`、旧 `GraphicOption` 偏好和 `GameOption.Get<AudioOption>().Apply()`。每关的抗锯齿覆盖在目标场景活动后应用，离开关卡时恢复最新全局偏好。
 - 速度和计时开关调用目标场景中的 `GokzProfile.SetSpeedText/SetTimerText`；移动统计映射到 `SetJumpstatsEnabled/SetShowStrafeStats`。场景 `GokzProfile.StorageKey` 读取 `SceneManager.GetActiveScene().path`，所以新框架在完整路径加载成为 Active Scene 后才应用关卡配置。SpeedText 与 GokzHud 的项目既有双写路径仍以旧 UI 文档中的说明为准；本框架不重写玩家 HUD。
 - 玩家输入重绑定使用 `Resources/LuoPlayerActions.inputactions` 副本的 `InputSystem` override JSON，并写入框架设置；同时兼容项目 `RebindSaveLoad` 使用的 PlayerPrefs 键 `rebinds`。进入关卡时把同一 JSON 应用到现有 `PlayerInput`。暂停和结算时停用该输入，恢复时再启用；文字输入期间不处理 Escape 返回。
@@ -57,4 +59,6 @@ UI 分布在玩家 Prefab、`RidahUI`、武器 Canvas、外部 Game Options 包�
 - 当 Gameplay Ingredients `SubtitleManager` 没有配置文本目标时，框架给它补齐常驻 Canvas 文本目标，并增加“显示字幕”开关；字幕仍由现有 `AudioManager.PlayCueAsset`/`SubtitleManager.PlaySubtitles` 驱动。暂停/恢复经 `Messager` 发出 `PAUSE`/`UNPAUSE`，和 GOKZ 暂停计时、音频管理一起衔接。
 - 准星、传送门菜单和 GOKZ 中央信息继续使用现有 Player Prefab、武器 Canvas 与 `GokzHud`。框架 HUD 只新增章节编号、操作提示、可选移动向量数据和技术信息，不另造速度或计时显示源。
 
-Editor CLI 编译与场景静态结构审计已通过。没有进入 Play Mode，因此本节记录的是代码和序列化资源接线；运行中的鼠标导航、字幕显示、各分辨率裁切、音量曲线和输入重绑定仍待实测。
+2026-12-16 通过 Unity CLI 检查时 `compilationFailed=false`、`compiling=false`。Play Mode 已停止；Editor Console ground truth 最后一次采样为 0 错误、235 条警告。菜单运行验证覆盖中文文字和旧 Options 下拉控件、分类/章节/卡片导航、主页与暂停设置入口、取消设置草稿、进入 A/B/C、暂停/恢复、结算和返回；本次另实测设置页切换中英后，全屏、质量、抗锯齿和帧率下拉选项即时本地化，项目质量档名称也有对应中文。通过 EventSystem 指针事件展开旧式全屏下拉并选择“最大化窗口”后，设置草稿从窗口模式变为最大化窗口；点击取消后草稿恢复原值，PlayerPrefs 未改变。测试没有应用任何设置草稿，`Progress.json` 未改变；本地背景光照贴图可恢复旧彩色玻璃。StandaloneWindows64 Player 构建成功，BuildReport 0 错误、886 条警告。下拉展开截图和剩余验收项见菜单整合清单。超宽屏、所有旧选项的逐项实际消费者、完整输入/语言矩阵、构建版本字体实机和干净检出尚未验证。
+
+2026-12-16 设置页从原始 MainMenu 场景恢复 Options 的控件样式和布局。旧行保持 50 px 间距，框架选项接在旧行之后。刷新率、多重采样和其他新增下拉沿用全屏模式下拉的外观；长列表支持滚轮滚动，不显示常驻滚动条。页脚保留恢复默认，移除删除本地进度。中文文本按需使用中文字体，其余文本保留原字体。刷新率下拉按 `Resolution.refreshRateRatio` 区分并保存分子/分母，应用时使用 `Screen.SetResolution(..., RefreshRate)`；旧整数 `legacyRefreshRate` 保留为 PlayerPrefs 兼容值。

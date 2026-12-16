@@ -1,11 +1,15 @@
 using System;
+#if UNITY_EDITOR
 using UnityEditor.Rendering;
+#endif
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using Ridah.URPPostProcessing;
+#if UNITY_EDITOR
 using UnityEditor;
+#endif
 namespace Ridah.URPPostProcessing
 {
     [Serializable, VolumeComponentMenu("Ridah PostProcessing/EdgeDetection")]

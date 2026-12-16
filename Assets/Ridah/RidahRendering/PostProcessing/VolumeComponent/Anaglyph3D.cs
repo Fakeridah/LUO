@@ -4,9 +4,11 @@
 #endif
 using Ridah.URPPostProcessing;
 using System;
-using UnityEditor;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
 using UnityEditor.Rendering;
+#endif
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.Experimental.Rendering;

@@ -6,7 +6,8 @@
 | --- | --- |
 | 了解项目范围、Unity 版本、场景和依赖 | [PROJECT_MAP.md](PROJECT_MAP.md) |
 | 分对话实施游戏框架、主菜单、选关、进入设置、存档与结算 | [GAME_FRAMEWORK_CHECKLIST.md](GAME_FRAMEWORK_CHECKLIST.md) |
-| 沿用旧主菜单与横向选关外观，保留现有关卡、设置和图鉴 | [菜单整合清单](../Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md) |
+| 按两张定稿改造现有 MainMenu 和全部二级界面，交接给 6luna | [菜单视觉定稿与 Unity 实施清单](../Assets/Ridah/GameFramework/Docs~/MENU_UI_HANDOFF.md) |
+| 查旧主菜单、横向选关、设置与图鉴的接线历史及回归记录 | [菜单整合清单](../Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md) |
 | 交接 MainMenu 全部配置、旧控件脚本复用、关卡字段、渲染、声音、图鉴和记录 | [MainMenu 功能与接线方案](../Assets/Ridah/GameFramework/Docs~/MAINMENU_SPEC.md) |
 | 排查运动、速度、蹲、碰撞、重力和源码一致性 | [MOVEMENT.md](MOVEMENT.md) |
 | 查 GOKZ 玩家功能、涂鸦、统计、记录、回放和持久化 | [PLAYER_FEATURES.md](PLAYER_FEATURES.md) |
@@ -31,4 +32,4 @@
 - **运行已验证**：记录具体 Unity 版本、场景、输入、采样时点与结果；没有当次证据就不写“通过”。
 - **目标/待验证**：用户期望或旧日志中的未复测问题，不能当作当前缺陷根因。
 
-新增功能时把入口与关键依赖写进对应主题文档；改行为时更新原有条目，避免累积相互矛盾的旧结论。这里不复制大段源码，也不要求 AI 每次阅读所有文件。最近一次静态核对：2026-12-14；本次未进入 Play Mode。
+新增功能时把入口与关键依赖写进对应主题文档；改行为时更新原有条目，避免累积相互矛盾的旧结论。这里不复制大段源码，也不要求 AI 每次阅读所有文件。最近一次菜单运行核对：2026-12-16，Unity `6000.6.8f1`，通过 Unity CLI 实测 MainMenu 旧背景、中文文字与本地光照贴图覆盖，并确认设置页切换中英后多个旧式下拉菜单选项会即时本地化；递归菜单依赖均在 `Assets/Ridah/`。StandaloneWindows64 Player 构建成功，BuildReport 0 错误、886 条警告；Editor Console ground truth 最后一次采样为 0 错误、235 条警告。此前 A/B/C、暂停、结算、设置和返回流程在 1280×720 与 1920×1080 检查。超宽屏、所有语言/输入组合与干净检出仍待验。玩家运动历史结论没有因菜单检查而重新验证。

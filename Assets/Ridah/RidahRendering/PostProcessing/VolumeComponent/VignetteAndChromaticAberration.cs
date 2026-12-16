@@ -1,7 +1,9 @@
 using Ridah.URPPostProcessing;
 using System;
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.Rendering;
+#endif
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;

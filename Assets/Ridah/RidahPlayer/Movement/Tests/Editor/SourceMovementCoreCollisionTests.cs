@@ -151,7 +151,13 @@ namespace RidahFPS.Controllers.Tests
                 $"startY={startY}, highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
             Assert.That(_core.Grounded, Is.True,
                 $"highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
-            Assert.That(_playerObject.transform.position.y, Is.LessThanOrEqualTo(0.02f),
+            // CGameMovement::CategorizePosition probes 2 HU below the origin
+            // when the player first lands and can mark ground without moving
+            // the airborne origin to the trace endpoint on that command.
+            float sourceGroundProbe = 2f /
+                GokzMovementRules.HammerUnitsPerUnityUnit;
+            Assert.That(_playerObject.transform.position.y,
+                Is.LessThanOrEqualTo(sourceGroundProbe + 0.001f),
                 $"startY={startY}, highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
         }
 
@@ -642,6 +648,7 @@ namespace RidahFPS.Controllers.Tests
             // command transfers the remaining BaseVelocity into real player
             // velocity; a trigger-only implementation leaves this at zero.
             Assert.That(leftTrigger, Is.True);
+            Tick();
             Assert.That(
                 HorizontalSpeedHu(),
                 Is.GreaterThan(200f),
@@ -697,6 +704,21 @@ namespace RidahFPS.Controllers.Tests
 
         private void Tick()
         {
+            // SurfCharacter translates these input booleans into Source
+            // button bits before calling Process. Keep the test adapter on
+            // that same input path so the core can observe button edges and
+            // the previous-command state.
+            InputButtons buttons = (InputButtons)_surfer.MoveData.Buttons;
+            if (_surfer.MoveData.wishJump || _surfer.MoveData.jumpHeld)
+                buttons |= InputButtons.Jump;
+            else
+                buttons &= ~InputButtons.Jump;
+            if (_surfer.MoveData.crouching)
+                buttons |= InputButtons.Duck;
+            else
+                buttons &= ~InputButtons.Duck;
+            _surfer.MoveData.Buttons = (int)buttons;
+
             _core.Process(_surfer);
             _core.Move(_surfer);
             _core.Finish(_surfer);

@@ -1,6 +1,10 @@
 # LUO MainMenu 功能、配置与旧脚本接线清单
 
-2026-12-15 · 给 6luna 的实施说明 · 本文是设计与静态核对结果，实施和运行验收均未勾选。
+> 新一轮实施请先读 [菜单视觉定稿与 Unity 实施清单](MENU_UI_HANDOFF.md)。首页和内页外观以该文的两张定稿为准，本文保留功能与旧脚本接线参考。
+
+2026-12-15 · 给 6luna 的实施说明 · 本文保留原设计范围；同日已完成的菜单实现和有限运行结果见 [菜单整合清单](MENU_INTEGRATION_CHECKLIST.md)。本文中的 S01–S10 是更广的产品验收范围，不应把已有菜单实现误判为全部通过。
+
+当前接线：旧版 MainMenu 背景、布局、横向卡片及 Options 分页由可编辑 Prefab 呈现；设置、图鉴和记录接入现有数据与存储服务。主页、选关、设置、图鉴、记录及 A/B/C 基本运行流程已用 Unity CLI 检查。StandaloneWindows64 Player 构建已通过且 0 错误；S01–S10 的全部兼容键、语言/输入矩阵、冷启动、宽屏和干净检出仍未完成验收。不要重复运行旧资源生成器或把规划表中的 P1/P2 扩展写成已实现。
 
 ## 直接交接
 
@@ -16,7 +20,7 @@
 | [LegacyMenuPrefabBuilder.cs](../UI/Menu/Editor/LegacyMenuPrefabBuilder.cs) | RemoveNonVisualBehaviours 会移除多数原脚本，ClearAllUiPersistentCalls 会清除控件持久回调 | 禁止用旧生成流程覆盖手工接线。若保留生成入口，改为只对新副本运行，明确列出保留组件、移除事件和变化预览 |
 | [LuoLegacySettingsPanel.cs](../UI/Menu/Scripts/LuoLegacySettingsPanel.cs) | 通过节点名查找控件并统一绑定。旧 Options 直接引用的多个设置脚本在当前 SettingsView 序列化文本中未找到直接引用 | 查嵌套实例与运行组件。优先恢复原 MonoBehaviour，每恢复一行就取消面板对该行的重复监听。关键引用改为可拖拽的序列化字段 |
 | [LuoGameUI.cs](../LuoGameUI.cs)、[LuoMenuPrefabView.cs](../UI/Menu/Scripts/LuoMenuPrefabView.cs) | 已有菜单、选章、设置视图和导航方法。图鉴、记录、进入设置等仍有运行时建控件路径 | 保留查询、导航、确认、输入焦点。把布局交给 Inspector 可编辑的 Prefab，动态部分只实例化条目模板 |
-| [LuoGameCatalog.cs](../LuoGameCatalog.cs)、[目录资源](../Resources/LuoGameCatalog.asset) | Category → Chapter → Level；当前有 2 类、3 章、3 个测试场景和 1 个未发布占位 | 继续按 stableId 关联。扩展字段可选且默认继承。不能用新模板重填旧目录 |
+| [LuoGameCatalog.cs](../LuoGameCatalog.cs)、[目录资源](../Resources/LuoGameCatalog.asset) | Category → Chapter → Level；当前有 2 类、2 章、3 个测试场景和 1 个未发布占位 | 继续按 stableId 关联。扩展字段可选且默认继承。不能用新模板重填旧目录 |
 | [LuoProgressAndSettings.cs](../LuoProgressAndSettings.cs) | 现有全局偏好、旧键兼容、进度与收藏；Recent 最多 50 项 | 继续使用原存储和旧键。新增持久字段要有版本兼容、缺省值、旧数据读取与回退测试 |
 
 ### 旧脚本复用方式（P0）
@@ -212,3 +216,4 @@ P0 完成后再做 P1，P2 单独排期。每个任务写明旧版脚本真实�
 | 日期 / 任务 | 改动和复用的旧脚本 | 验证 / 遗留 |
 | --- | --- | --- |
 | 2026-12-15 / 规划 | 仅本方案和文档导航 | 依据本地静态代码与资源；未实施或运行。先做 S01，再做 S02 |
+| 2026-12-15 / 菜单整合续作 | `LuoMenuPrefabView`、`LuoLegacySettingsPanel`、`LuoLegacyUtilityPanel` 将旧式视觉控件接到 GameFramework 服务；新资产位于 `Assets/Ridah/GameFramework/` | Unity `6000.6.8f1` CLI 编译通过；主页、选关、设置、图鉴/记录、A/B/C、暂停、结算、返回已有限运行验证。宽屏、全量旧字段、输入/语言矩阵、冷启动、构建和干净检出仍待验证。完整状态见 `MENU_INTEGRATION_CHECKLIST.md` |

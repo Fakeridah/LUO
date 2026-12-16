@@ -34,7 +34,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseColorMap:
-        m_Texture: {fileID: 2800000, guid: dde7206b1fde7ef4e88f3c9974601ace, type: 3}
+        m_Texture: {fileID: 2800000, guid: 29f8a4d84bfccba45ada478f68b39a44, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BaseMap:

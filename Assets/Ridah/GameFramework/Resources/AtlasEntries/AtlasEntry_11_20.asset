@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c4846463aa44f64696d3c5fc488bfb9, type: 3}
+  m_Name: AtlasEntry_11_20
+  m_EditorClassIdentifier: Assembly-CSharp::LUO.GameFramework.LuoAtlasEntry
+  entryId: atlas.topic.11.20
+  indexNumber: 11.20
+  categoryId: render.rasterization
+  sortOrder: 1120
+  nameZh: "\u900F\u89C6\u6B63\u786E\u63D2\u503C"
+  nameEn: Perspective-Correct Interpolation
+  abbreviation: PCF
+  searchAliases:
+  - perspective interpolation
+  - 1/w
+  - "\u91CD\u5FC3\u5750\u6807"
+  - "\u900F\u89C6\u6821\u6B63"
+  - "11.20 \u900F\u89C6\u6B63\u786E\u63D2\u503C"
+  summaryZh: "\u900F\u89C6\u6295\u5F71\u540E\uFF0C\u5C4F\u5E55\u7A7A\u95F4\u7684\u7EBF\u6027\u63D2\u503C\u4F1A\u626D\u66F2\u5C5E\u6027\u3002GPU \u4F7F\u7528\u9876\u70B9\u9F50\u6B21\u5750\u6807 w \u505A\u6821\u6B63\u3002"
+  summaryEn: After perspective projection, linear interpolation in screen space distorts attributes. The GPU corrects interpolation using each vertex's homogeneous w.
+  principleZh: "\u5149\u6805\u5316\u5668\u5148\u6C42\u5C4F\u5E55\u7A7A\u95F4\u91CD\u5FC3\u6743\u91CD\uFF0C\u518D\u5BF9\u5C5E\u6027\u9664\u4EE5\u5404\u9876\u70B9\u7684 w \u505A\u52A0\u6743\uFF0C\u5E76\u7528\u63D2\u503C\u540E\u7684 1/w \u5F52\u4E00\u5316\u3002\u8FD9\u6837\u7EB9\u7406\u5750\u6807\u3001\u989C\u8272\u7B49\u5C5E\u6027\u4F1A\u6CBF\u900F\u89C6\u5173\u7CFB\u53D8\u5316\u3002\u82E5\u6539\u7528 noperspective \u4E00\u7C7B\u5C4F\u5E55\u7EBF\u6027\u63D2\u503C\uFF0C\u7ED3\u679C\u4F1A\u5728\u5C4F\u5E55\u4E0A\u4FDD\u6301\u7EBF\u6027\uFF0C\u4F46\u4E0D\u518D\u7B26\u5408\u4E09\u7EF4\u900F\u89C6\u3002"
+  principleEn: The rasterizer computes screen-space barycentric weights, weights each attribute divided by its vertex w, then normalizes by the interpolated 1/w. Texture coordinates and colors therefore follow perspective. Screen-linear interpolation such as noperspective remains linear on screen and no longer matches 3D perspective.
+  keyParametersZh: "\u6BCF\u4E2A\u9876\u70B9\u7684\u9F50\u6B21 w\uFF1B\u63D2\u503C\u7684\u5012\u6570 1/w\uFF1B\u5C5E\u6027 a/w\u3002w \u63A5\u8FD1 0 \u65F6\u9700\u7531\u88C1\u526A\u9636\u6BB5\u5904\u7406\u3002"
+  keyParametersEn: Per-vertex homogeneous w, interpolated reciprocal 1/w, and attribute a/w. Values near w = 0 are handled by clipping.
+  referencesZh: "RENDER_TOPICS.md 11.20 \u900F\u89C6\u6B63\u786E\u63D2\u503C\uFF1B11.21 \u5C4F\u5E55\u7EBF\u6027\u63D2\u503C\uFF1B11.04 \u900F\u89C6\u9664\u6CD5\u3002"
+  referencesEn: RENDER_TOPICS.md 11.20 Perspective-Correct Interpolation; 11.21 Screen-Linear Interpolation; 11.04 Perspective Division.
+  illustration: {fileID: 0}
+  relatedTerms:
+  - "\u900F\u89C6\u9664\u6CD5"
+  - "\u91CD\u5FC3\u5750\u6807"
+  - "\u5C4F\u5E55\u7EBF\u6027\u63D2\u503C"
+  - "\u9F50\u6B21\u5750\u6807"
+  relatedLevelIds: []
+  relatedEntryIds:
+  - atlas.topic.05.01
+  prerequisiteLevelIds: []
+  visible: 1

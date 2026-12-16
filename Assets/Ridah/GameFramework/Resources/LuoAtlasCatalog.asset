@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2897eee31b71ad84da087b16c78282a3, type: 3}
+  m_Name: LuoAtlasCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::LUO.GameFramework.LuoAtlasCatalog
+  schemaVersion: 1
+  categories:
+  - stableId: render.space
+    nameZh: "\u5750\u6807\u7A7A\u95F4\u4E0E\u53D8\u6362"
+    nameEn: Coordinate Spaces and Transforms
+    sortOrder: 5
+  - stableId: render.rasterization
+    nameZh: "\u5149\u6805\u5316\u4E0E\u63D2\u503C"
+    nameEn: Rasterization and Interpolation
+    sortOrder: 11
+  - stableId: render.depth
+    nameZh: "\u6DF1\u5EA6\u3001\u6A21\u677F\u4E0E\u5408\u5E76"
+    nameEn: Depth, Stencil, and Output
+    sortOrder: 12
+  - stableId: render.sampling
+    nameZh: "\u91C7\u6837\u4E0E\u6297\u952F\u9F7F"
+    nameEn: Sampling and Antialiasing
+    sortOrder: 30
+  entries:
+  - {fileID: 11400000, guid: d0d32748961017041b0293a2ad5f0f96, type: 2}
+  - {fileID: 11400000, guid: 272f3c9ed9b726c43b318e31a1c3ba0d, type: 2}
+  - {fileID: 11400000, guid: 5b87fda40559624498c8d1c79a65d368, type: 2}
+  - {fileID: 11400000, guid: d71926ddf6f83b24a829ce68de19a871, type: 2}

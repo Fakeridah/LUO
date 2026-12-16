@@ -73,6 +73,11 @@ public class SpaceshipOptions : GameOption
         UpdateFPSControlScheme();
     }
 
+    public void ApplyKeyboardScheme()
+    {
+        UpdateFPSControlScheme();
+    }
+
     public FPSKeys fpsKeys { get; private set; }
     public class FPSKeys
     {
