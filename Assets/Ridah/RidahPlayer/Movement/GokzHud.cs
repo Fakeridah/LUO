@@ -60,6 +60,7 @@ namespace RidahFPS.Controllers
         private static readonly Color White = Color.white;
         private static readonly Color PerfGreen = new Color(0.25f, 1f, 0.25f, 1f);
         private static readonly Color DeadStrafeRed = new Color(1f, 0.125f, 0.125f, 1f);
+        private static readonly Color KeyOverlapRed = new Color(1f, 0f, 0f, 1f);
 
         public bool CheckpointMenuVisible => checkpointMenuVisible;
 
@@ -386,6 +387,10 @@ namespace RidahFPS.Controllers
             Color takeoffColor = _lastJumpWasPerfect ? PerfGreen : White;
             string takeoffString = FormatTakeoff(player.GokzLastTakeoffSpeed, takeoffColor);
             string timerString = FormatTimer();
+            float speedFontMultiplier = Mathf.Clamp(
+                PlayerPrefs.GetFloat(GameOptionsUtility.GraphicOption.Preferences.speedFontSize, 0.5f),
+                0.1f,
+                1f) / 0.5f;
 
             if (infoPanelText != null)
             {
@@ -398,9 +403,11 @@ namespace RidahFPS.Controllers
                     bool showSpeedNow = _profile == null || _profile.SpeedText;
                     if (showSpeedNow)
                     {
-                        info += "\nSpeed: " + speedString + " u/s";
+                        int speedLineSize = Mathf.Max(1, Mathf.RoundToInt(infoPanelText.fontSize * speedFontMultiplier));
+                        info += "\n<size=" + speedLineSize + ">Speed: " + speedString + " u/s";
                         if (!grounded)
                             info += "\n(" + takeoffString + ")" + (_showDuckString ? " <color=#71EEB8>C</color>" : string.Empty);
+                        info += "</size>";
                     }
                     else if (!grounded && _showDuckString)
                     {
@@ -422,6 +429,8 @@ namespace RidahFPS.Controllers
                 speedText.gameObject.SetActive(showSpeed);
                 if (showSpeed)
                 {
+                    int bottomSpeedSize = Mathf.Max(1, Mathf.RoundToInt(45f * speedFontMultiplier));
+                    if (speedText.fontSize != bottomSpeedSize) speedText.fontSize = bottomSpeedSize;
                     speedText.color = speedColor;
                     speedText.text = grounded
                         ? speed.ToString("0", CultureInfo.InvariantCulture)
@@ -660,10 +669,11 @@ namespace RidahFPS.Controllers
 
         private string FormatKeys()
         {
+            bool leftRightOverlap = player.MoveData.moveLeft && player.MoveData.moveRight;
             string forward = player.MoveData.moveForward ? "W" : "_";
-            string left = player.MoveData.moveLeft ? "A" : "_";
+            string left = player.MoveData.moveLeft ? (leftRightOverlap ? Colorize("A", KeyOverlapRed) : "A") : "_";
             string back = player.MoveData.moveBack ? "S" : "_";
-            string right = player.MoveData.moveRight ? "D" : "_";
+            string right = player.MoveData.moveRight ? (leftRightOverlap ? Colorize("D", KeyOverlapRed) : "D") : "_";
             string crouch = player.MoveData.crouching ? "C" : "_";
             string jump = player.MoveData.wishJump || player.MoveData.jumpHeld ? "J" : "_";
             return "Keys: " + left + " " + forward + " " + back + " " + right + " " + crouch + " " + jump;

@@ -128,6 +128,66 @@ namespace RidahFPS.Controllers.Tests
             Assert.That(_core.JumpCount, Is.EqualTo(1));
         }
 
+        [TestCase(0f)]
+        [TestCase(0.8f)]
+        public void JumpBesideVerticalFaceKeepsItsUnobstructedHeight(float obstacleBottom)
+        {
+            _surfer.MoveData.verticalAxis = 0f;
+            _surfer.MoveData.moveForward = false;
+            float baseline = MeasureJumpHeight();
+            Assert.That(_core.Grounded, Is.True);
+
+            Vector3 start = _playerObject.transform.position;
+            _extraObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _extraObject.name = "JumpSideObstacle";
+            _extraObject.transform.localScale = new Vector3(4f, 1.4f, 0.5f);
+            float hullRadius = 16f / GokzMovementRules.HammerUnitsPerUnityUnit;
+            _extraObject.transform.position = new Vector3(
+                start.x, start.y + obstacleBottom + 0.7f,
+                start.z + hullRadius + 0.0015f + 0.25f);
+            Physics.SyncTransforms();
+
+            _surfer.MoveData.verticalAxis = 1f;
+            _surfer.MoveData.moveForward = true;
+            float besideWall = MeasureJumpHeight();
+            Assert.That(besideWall, Is.EqualTo(baseline).Within(0.02f),
+                $"bottom={obstacleBottom}, baseline={baseline}, besideWall={besideWall}");
+            Assert.That(_playerObject.transform.position.z,
+                Is.LessThanOrEqualTo(start.z + 0.02f));
+        }
+
+        [Test]
+        public void JumpStillStopsAtAnActualCeiling()
+        {
+            _surfer.MoveData.verticalAxis = 0f;
+            _surfer.MoveData.moveForward = false;
+            Vector3 start = _playerObject.transform.position;
+            _extraObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            _extraObject.transform.localScale = new Vector3(2f, 0.3f, 2f);
+            _extraObject.transform.position = start + Vector3.up * 1.8f;
+            Physics.SyncTransforms();
+
+            float height = MeasureJumpHeight();
+            float hullHeight = 72f / GokzMovementRules.HammerUnitsPerUnityUnit;
+            Assert.That(height, Is.GreaterThan(0.05f));
+            Assert.That(height + hullHeight, Is.LessThanOrEqualTo(1.65f + 0.01f));
+        }
+
+        private float MeasureJumpHeight()
+        {
+            float startY = _playerObject.transform.position.y;
+            float peakY = startY;
+            _surfer.MoveData.wishJump = true;
+            Tick();
+            _surfer.MoveData.wishJump = false;
+            for (int tick = 0; tick < 120; tick++)
+            {
+                peakY = Mathf.Max(peakY, _playerObject.transform.position.y);
+                Tick();
+            }
+            return peakY - startY;
+        }
+
         [Test]
         public void ZeroHorizontalJumpFallsThroughTheApexInsteadOfHanging()
         {
@@ -151,7 +211,13 @@ namespace RidahFPS.Controllers.Tests
                 $"startY={startY}, highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
             Assert.That(_core.Grounded, Is.True,
                 $"highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
-            Assert.That(_playerObject.transform.position.y, Is.LessThanOrEqualTo(0.02f),
+            // CGameMovement::CategorizePosition probes 2 HU below the origin
+            // when the player first lands and can mark ground without moving
+            // the airborne origin to the trace endpoint on that command.
+            float sourceGroundProbe = 2f /
+                GokzMovementRules.HammerUnitsPerUnityUnit;
+            Assert.That(_playerObject.transform.position.y,
+                Is.LessThanOrEqualTo(sourceGroundProbe + 0.001f),
                 $"startY={startY}, highestY={highestY}, finalY={_playerObject.transform.position.y}, velocity={_surfer.MoveData.Velocity}");
         }
 
@@ -642,6 +708,7 @@ namespace RidahFPS.Controllers.Tests
             // command transfers the remaining BaseVelocity into real player
             // velocity; a trigger-only implementation leaves this at zero.
             Assert.That(leftTrigger, Is.True);
+            Tick();
             Assert.That(
                 HorizontalSpeedHu(),
                 Is.GreaterThan(200f),
@@ -697,6 +764,21 @@ namespace RidahFPS.Controllers.Tests
 
         private void Tick()
         {
+            // SurfCharacter translates these input booleans into Source
+            // button bits before calling Process. Keep the test adapter on
+            // that same input path so the core can observe button edges and
+            // the previous-command state.
+            InputButtons buttons = (InputButtons)_surfer.MoveData.Buttons;
+            if (_surfer.MoveData.wishJump || _surfer.MoveData.jumpHeld)
+                buttons |= InputButtons.Jump;
+            else
+                buttons &= ~InputButtons.Jump;
+            if (_surfer.MoveData.crouching)
+                buttons |= InputButtons.Duck;
+            else
+                buttons &= ~InputButtons.Duck;
+            _surfer.MoveData.Buttons = (int)buttons;
+
             _core.Process(_surfer);
             _core.Move(_surfer);
             _core.Finish(_surfer);

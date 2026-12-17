@@ -1,19 +1,35 @@
 using UnityEngine;
 using UnityEngine.UI;
+using LUO.GameFramework;
 namespace GameOptionsUtility
 {
     [RequireComponent(typeof(Slider))]
     public class BGMVolumeSlider : MonoBehaviour
     {
+        [SerializeField] private LuoLegacySettingsPanel settingsDraft;
+
         private void OnEnable()
         {
-            InitializeEntries();
-            GetComponent<Slider>().onValueChanged.AddListener(UpdateOptions);
+            var slider = GetComponent<Slider>();
+            settingsDraft = FindSettingsDraft();
+            if (settingsDraft != null)
+            {
+                var snapshot = settingsDraft.GetSettingsDraftSnapshot();
+                if (snapshot != null) slider.SetValueWithoutNotify(snapshot.musicVolume);
+            }
+            else
+            {
+                InitializeEntries();
+            }
+
+            slider.onValueChanged.RemoveListener(UpdateOptions);
+            slider.onValueChanged.AddListener(UpdateOptions);
         }
 
         private void OnDisable()
         {
-            GetComponent<Slider>().onValueChanged.RemoveListener(UpdateOptions);
+            var slider = GetComponent<Slider>();
+            if (slider != null) slider.onValueChanged.RemoveListener(UpdateOptions);
         }
 
         public void InitializeEntries()
@@ -23,9 +39,21 @@ namespace GameOptionsUtility
 
         void UpdateOptions(float value)
         {
-            GameOption.Get<GraphicOption>().gameVolume = value;
+            settingsDraft = FindSettingsDraft();
+            if (settingsDraft != null)
+            {
+                settingsDraft.TryUpdateSettingsDraft(s => s.musicVolume = value);
+                return;
+            }
+
+            GameOption.Get<GraphicOption>().bgmVolume = value;
             var option = GameOption.Get<AudioOption>();
             option.Apply();
+        }
+
+        private LuoLegacySettingsPanel FindSettingsDraft()
+        {
+            return settingsDraft != null ? settingsDraft : GetComponentInParent<LuoLegacySettingsPanel>(true);
         }
     }
 

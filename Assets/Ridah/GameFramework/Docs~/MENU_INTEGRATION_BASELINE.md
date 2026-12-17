@@ -11,7 +11,7 @@
 
 ## 目录与关卡
 
-目录仍是 `Assets/Ridah/GameFramework/Resources/LuoGameCatalog.asset`，schema 1，含两个分类、三个章节、三个可玩测试关和一个未发布占位。
+目录仍是 `Assets/Ridah/GameFramework/Resources/LuoGameCatalog.asset`，schema 1，含两个分类、两个章节、三个可玩测试关和一个未发布占位。
 
 | 分类 / 章节 | 关卡 ID | 场景 | 状态 |
 | --- | --- | --- | --- |
@@ -32,18 +32,32 @@
 
 ## 设置基线与并入范围
 
-当前 GameFramework 设置通过 `LuoGlobalSettingsData` 草稿编辑，并在 Apply 写入 `LUO.GameFramework.Settings.v2`。已有质量、分辨率、全屏、VSync、质量抗锯齿、灵敏度、主/BGM/效果音量、速度/计时/HUD、提示、字幕、自动保存、辅助、语言和输入重绑定。
+当前 GameFramework 设置通过 `LuoGlobalSettingsData` 草稿编辑，并在 Apply 写入 `LUO.GameFramework.Settings.v3`，读取 v2/v1 与旧字段作兼容。已有质量、分辨率、全屏、VSync、质量抗锯齿、灵敏度、主/BGM/效果音量、速度/计时/HUD、提示、字幕、自动保存、辅助、语言和输入重绑定。
 
-旧 `Assets/Scenes/Options.prefab` 还包含帧率上限、刷新率、各向异性、URP 抗锯齿、升频方式、动态渲染比例、WASD/IJKL/ZQSD、速度字号、AutoBhop、WheelUpJump 和音量控件。数据分别落在 `GraphicOption`、`SpaceshipOptions`、`URPCameraOption`、音量组和旧 `PlayerPrefs` 键。新版设置需保留这些旧值并合到同一草稿和 Apply/Cancel 流程。旧 BGM 与 Shoot Slider 脚本都把值写入 `gameVolume`，新绑定要按各自字段修正。当前 LUO 玩家运动不读取旧 `GraphicOption.autoBhop` 与 `middleWheelJump`，菜单需标清这两个值目前只作兼容保存。
+旧 `Assets/Scenes/Options.prefab` 还包含帧率上限、刷新率、各向异性、URP 抗锯齿、升频方式、动态渲染比例、WASD/IJKL/ZQSD、速度字号、AutoBhop、WheelUpJump 和音量控件。新版外观使用旧分页与控件，并经新草稿/Apply/Cancel 适配层同步旧 `GraphicOption`、`SpaceshipOptions`、`URPCameraOption` 和 `PlayerPrefs` 字段；BGM 与射击音量分别回写各自键。当前 LUO 玩家运动不读取旧 `GraphicOption.autoBhop` 与 `middleWheelJump`，设置页保留其偏好值，但不宣称影响当前运动。
 
 ## 文字与当前视图
 
 `LuoGameUI` 原先在运行时创建整套 Canvas，并使用排序 100 的 Overlay，底层含不透明全屏背景。`Render()` 会清空 `body` 子对象，因此固定 Prefab 必须挂到独立视图根。
 
-此前的无字运行错误来自 `MakeLegacyText` 使用 Unity 6.6 已废弃的内置字体路径 `Arial.ttf`，中断 `LuoGameUI.Awake()`，`Render()` 因而未执行。当前代码已改为 `LegacyRuntime.ttf`，TMP 使用 SIMKAI 动态中文回退。修复后的 MainMenu 1280×720 截图在 `Evidence/`。新主页与选关样板仍需和旧场景做实际画面对照。
+此前的无字运行错误来自 `MakeLegacyText` 使用 Unity 6.6 已废弃的内置字体路径 `Arial.ttf`，中断 `LuoGameUI.Awake()`，`Render()` 因而未执行。当前代码已改为 `LegacyRuntime.ttf`，TMP 使用 SIMKAI 动态中文回退。中文可见的当前主页截图在本机 `Temp/UIReview/LatestMainMenuFinal2.png`；新旧并排同机位证据仍缺。
 
-## 尚缺的基线证据
+## 实施与运行结果（2026-12-15）
+
+- 旧 MainMenu 3D 背景、主页排布、选关横向卡片和旧 Options 分页外观已制作成 Inspector 可编辑 Prefab，并连接现有 GameFramework 目录、设置、图鉴、记录与场景加载服务。代码/Prefabs 路径见 `MENU_INTEGRATION_CHECKLIST.md` 的当前执行状态。
+- 通过 Unity CLI 实测主页、分类/章节/卡片、设置从主页及暂停进入、草稿取消、A/B/C 加载、暂停/恢复、结算和返回。截图位于被忽略的 `Temp/UIReview/`，只作为本机证据。
+- A/B/C 与未发布占位数据保持原 stable ID 和场景映射。运行流程后 `Progress.json` 与测试前的 SHA256 一致；没有清空用户存档。
+- Unity CLI 报告 `compilationFailed=false`、`compiling=false`。最终 ARUI VFX 重导入后缺失 Graph 错误增量为 0；Console 仍保存此前错误历史，另见 `Docs/RENDERING_AND_AUDIO.md`。
+- 旧 Options 设置页中英切换已在 Play Mode 验证：全屏、质量、抗锯齿和帧率选项随语言即时更新；项目质量档 `Performant / Balanced / High Fidelity` 映射为 `性能优先 / 均衡 / 高保真`。测试截图为 `Temp/UIReview/LegacySettingsEnglishVerified1280.png` 和 `LegacySettingsChineseVerified1280.png`。没有应用草稿，`PlayerPrefs` 与进度存档未因该测试写入。
+
+## 菜单背景本地化修复（2026-12-16）
+
+- 对 `MainMenu.unity`、`MenuBackground.unity`、菜单 Shell 与五个页面 Prefab 做 Unity `AssetDatabase.GetDependencies` 递归检查，依赖均位于 `Assets/Ridah/`。旧灯光数据直接套用会引用 `Assets/Scenes/` 下的贴图；背景场景现在使用本地烘焙的 `LightingData.asset`，并在 `SceneObject` 上挂载 `LuoMenuLocalLightmapOverride`，将旧背景的本地复制光照/方向贴图绑定到光照索引 0。
+- Play Mode 实测该组合恢复旧版彩色玻璃背景，同时保留中文主菜单文字；最终画面见 `Temp/UIReview/MenuFinal1280.png`。没有修改 `Assets/Scenes/` 原件、目录、玩家或存档。
+- 最终 Unity CLI 编译状态成功。Editor Console ground truth 最后一次采样（05:13 CST）为 0 错误、235 条警告；StandaloneWindows64 Player 构建成功，BuildReport 为 0 错误、886 条警告。Play Mode 已停止，活动 MainMenu 场景 `isDirty=false`。Console 未清理。
+
+## 尚缺的对照与回归证据
 
 - 旧主页运行截图和旧横滑卡片运行截图尚未保存。
 - 旧选项页各个 inactive 分页的运行态截图尚未保存。
-- 以下实施阶段应在隔离场景或当前入口做截图。不得清空 PlayerPrefs、Progress.json 或旧存档来造基线。
+- 缺少旧/新版同机位截图及 2560×1080 对照；中英切换、输入设备矩阵、加载失败恢复、冷启动与构建字体仍待测。不得清空 PlayerPrefs、Progress.json 或旧存档来造基线。

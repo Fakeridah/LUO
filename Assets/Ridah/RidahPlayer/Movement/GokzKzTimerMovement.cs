@@ -1185,7 +1185,7 @@ namespace RidahFPS.Controllers
                 if (movementBasePosition.HasValue &&
                     movementHalfExtents.HasValue &&
                     movementDelta.HasValue &&
-                    candidate.distance <= CollisionSkin &&
+                    candidate.distance <= 0f &&
                     TryGetShallowStartSolidNormal(
                         candidate.collider,
                         movementBasePosition.Value,
@@ -1262,7 +1262,7 @@ namespace RidahFPS.Controllers
                 if (movementBasePosition.HasValue &&
                     movementHalfExtents.HasValue &&
                     movementDelta.HasValue &&
-                    raw.distance <= CollisionSkin &&
+                    raw.distance <= 0f &&
                     TryGetShallowStartSolidNormal(
                         raw.collider,
                         movementBasePosition.Value,
@@ -1404,31 +1404,114 @@ namespace RidahFPS.Controllers
                 out Vector3 separationDirection,
                 out float penetration);
 
-            if (penetrating && penetration > 0f &&
-                penetration <= GetContactPenetrationTolerance(collider))
+            if (penetrating && penetration > 0f)
             {
                 contactNormal = separationDirection.normalized;
             }
+            else if (collider is BoxCollider box)
+            {
+                if (!TryGetBoxContactNormal(
+                        box, basePosition + _movementUp * halfExtents.y,
+                        halfExtents, movementDelta, out contactNormal))
+                    return false;
+            }
             else
             {
-                // A BoxCast that starts flush against a vertical wall reports
-                // distance zero and fabricates a normal opposite the sweep:
-                // for a jump that is straight down, which TryPlayerMove reads
-                // as a ceiling and clips the upward velocity ("顶头"). The
-                // hull is only touching, so ComputePenetration has no usable
-                // depth. Reconstruct the real separating plane from the
-                // closest point just like the standability path does.
                 Vector3 hullCenter = basePosition + _movementUp * halfExtents.y;
-                Vector3 closestPoint = collider.ClosestPoint(hullCenter);
-                Vector3 separation = hullCenter - closestPoint;
-                if (separation.sqrMagnitude <= 0.00000001f)
+                Vector3 hullPoint = hullCenter;
+                Vector3 colliderPoint = collider.ClosestPoint(hullPoint);
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 relative = colliderPoint - hullCenter;
+                    hullPoint = hullCenter + new Vector3(
+                        Mathf.Clamp(relative.x, -halfExtents.x, halfExtents.x),
+                        Mathf.Clamp(relative.y, -halfExtents.y, halfExtents.y),
+                        Mathf.Clamp(relative.z, -halfExtents.z, halfExtents.z));
+                    colliderPoint = collider.ClosestPoint(hullPoint);
+                }
+                Vector3 separation = hullPoint - colliderPoint;
+                if (separation.sqrMagnitude <= 0.000000000001f)
                     return false;
-                contactNormal = separation.normalized;
+                contactNormal = separation / Mathf.Sqrt(separation.sqrMagnitude);
             }
 
             nonBlockingContact = Vector3.Dot(
                 movementDelta.normalized, contactNormal) >= -0.0001f;
             return contactNormal.sqrMagnitude > 0.5f;
+        }
+
+        private static bool TryGetBoxContactNormal(
+            BoxCollider box,
+            Vector3 hullCenter,
+            Vector3 hullHalfExtents,
+            Vector3 movementDelta,
+            out Vector3 normal)
+        {
+            Transform boxTransform = box.transform;
+            Vector3 boxCenter = boxTransform.TransformPoint(box.center);
+            Vector3 scale = boxTransform.lossyScale;
+            Vector3 boxHalf = Vector3.Scale(box.size * 0.5f, new Vector3(
+                Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+            Quaternion rotation = boxTransform.rotation;
+            Vector3 boxX = rotation * Vector3.right;
+            Vector3 boxY = rotation * Vector3.up;
+            Vector3 boxZ = rotation * Vector3.forward;
+            Vector3 centerDelta = hullCenter - boxCenter;
+            float bestSeparation = float.NegativeInfinity;
+            normal = Vector3.zero;
+
+            // An axis-aligned hull against an oriented box has separating
+            // axes along both sets of faces and the cross products of edges.
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 worldAxis = i == 0 ? Vector3.right :
+                    i == 1 ? Vector3.up : Vector3.forward;
+                ConsiderBoxContactAxis(worldAxis, centerDelta, hullHalfExtents,
+                    boxHalf, boxX, boxY, boxZ, movementDelta,
+                    ref bestSeparation, ref normal);
+                for (int j = 0; j < 3; j++)
+                {
+                    Vector3 boxAxis = j == 0 ? boxX : j == 1 ? boxY : boxZ;
+                    if (i == 0)
+                        ConsiderBoxContactAxis(boxAxis, centerDelta, hullHalfExtents,
+                            boxHalf, boxX, boxY, boxZ, movementDelta,
+                            ref bestSeparation, ref normal);
+                    ConsiderBoxContactAxis(Vector3.Cross(worldAxis, boxAxis),
+                        centerDelta, hullHalfExtents, boxHalf, boxX, boxY,
+                        boxZ, movementDelta, ref bestSeparation, ref normal);
+                }
+            }
+            return normal.sqrMagnitude > 0.5f;
+        }
+
+        private static void ConsiderBoxContactAxis(
+            Vector3 axis,
+            Vector3 centerDelta,
+            Vector3 hullHalf,
+            Vector3 boxHalf,
+            Vector3 boxX,
+            Vector3 boxY,
+            Vector3 boxZ,
+            Vector3 movementDelta,
+            ref float bestSeparation,
+            ref Vector3 normal)
+        {
+            float lengthSquared = axis.sqrMagnitude;
+            if (lengthSquared < 0.00000001f)
+                return;
+            axis /= Mathf.Sqrt(lengthSquared);
+            float signedDistance = Vector3.Dot(centerDelta, axis);
+            float hullRadius = Mathf.Abs(axis.x) * hullHalf.x +
+                Mathf.Abs(axis.y) * hullHalf.y + Mathf.Abs(axis.z) * hullHalf.z;
+            float boxRadius = Mathf.Abs(Vector3.Dot(axis, boxX)) * boxHalf.x +
+                Mathf.Abs(Vector3.Dot(axis, boxY)) * boxHalf.y +
+                Mathf.Abs(Vector3.Dot(axis, boxZ)) * boxHalf.z;
+            float separation = Mathf.Abs(signedDistance) - hullRadius - boxRadius;
+            if (separation <= bestSeparation)
+                return;
+            bestSeparation = separation;
+            normal = signedDistance > 0f ? axis : signedDistance < 0f ? -axis :
+                Vector3.Dot(movementDelta, axis) > 0f ? -axis : axis;
         }
 
         public void Process(IGokzMovementPlayer surfer)
@@ -2360,7 +2443,7 @@ namespace RidahFPS.Controllers
                 // a BoxCollider can report distance zero with a fabricated
                 // upward normal. CategorizePosition must use the actual
                 // separating plane before deciding that this is ground.
-                if (candidate.distance <= CollisionSkin &&
+                if (candidate.distance <= 0f &&
                     TryGetShallowStartSolidNormal(
                         candidate.collider,
                         movementBasePosition,

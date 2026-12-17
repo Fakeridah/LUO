@@ -33,3 +33,11 @@ unity command "build get_settings" --project-path "<LUO 项目绝对路径>" --j
 ```
 
 `Audit` 在临时 additive 打开生成场景后检查目录数量/稳定数据、构建列表、旧 Test1 保留、Boot/Menu 组件、三张测试图的玩家与模式，然后恢复 Editor 原场景集合。它只审计序列化和编辑器结构，不进入 Play Mode，也不能证明场景切换、输入焦点或运行事件实际执行成功。当前 LUO 框架的 Play Mode 往返验收仍需单独安排。
+
+## Play Mode 与编译
+
+项目启用 Enter Play Mode Options，禁用 Domain Reload 和 Scene Reload。修改或重新导入 C# 仍会编译并重载程序集。禁用域重载后，静态字段和事件不会自动重置，新增静态状态需显式清理。参见 [Unity Domain Reload 说明](https://docs.unity3d.com/6000.0/ScriptReference/EnterPlayModeOptions.DisableDomainReload.html)。
+
+2026-12-16 编辑器曾出现大量无归属的 `FallbackEditorWindow` 和旧的 uGUI `Selectable.OnDisable` 异常。已清理无归属、未保存的失效窗口，清空前日志保存在本机 `Logs/LUO-Editor-Console-20261216-before-cleanup.json`。清理后 Console 采样为 0 错误。尚未执行 Play Mode 往返验证。
+
+本机示例资源中的 `Autosave.cs` 曾在进入运行时保存所有场景和资源，现仅保存 Superlemonal 示例的已修改活动场景。此文件被 Git 忽略，重新导入该示例后需检查该修改。VFX Graph 的“Compiling / Collecting dependencies”来自包的表达式图编译，旧图加载时可能升级并输出大量槽位重同步日志。尚未批量改写原始 VFX 图，也未运行游戏验证退出耗时。相关日志保存在 `Logs/LUO-Editor-Console-20261216-autosave-compile.txt`。

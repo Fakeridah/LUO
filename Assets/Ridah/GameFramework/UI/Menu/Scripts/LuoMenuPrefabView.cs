@@ -2,17 +2,32 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
-using DanielLochner.Assets.SimpleScrollSnap;
+using GameplayIngredients.Actions;
+using GameplayIngredients.StateMachines;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.VFX;
 
 namespace LUO.GameFramework
 {
     public sealed class LuoMenuPrefabView : MonoBehaviour
     {
-        public enum ViewPage { Hidden, Home, Chapters, Settings }
+        public enum ViewPage { Hidden, Home, Chapters, Settings, Atlas, Records }
+
+        private sealed class AccessibilityGraphicState
+        {
+            public Color color;
+            public UnityEngine.UI.Outline outline;
+            public bool hadOutline;
+            public bool outlineEnabled;
+            public Color outlineColor;
+            public Vector2 outlineDistance;
+            public bool outlineUsesGraphicAlpha;
+            public bool addedOutline;
+        }
 
         [Header("Pages")]
+        [SerializeField] private StateMachine menuStateMachine;
         [SerializeField] private GameObject homePage;
         [SerializeField] private GameObject chaptersPage;
         [SerializeField] private GameObject settingsPage;
@@ -38,7 +53,7 @@ namespace LUO.GameFramework
         [SerializeField] private Button chapterBackButton;
         [SerializeField] private Dropdown categoryDropdown;
         [SerializeField] private Dropdown chapterDropdown;
-        [SerializeField] private SimpleScrollSnap legacySnap;
+        [SerializeField] private LuoLevelCardSnap legacySnap;
         [SerializeField] private GameObject cardTemplate;
         [SerializeField] private Button previousCardButton;
         [SerializeField] private Button nextCardButton;
@@ -59,6 +74,9 @@ namespace LUO.GameFramework
         [Header("Settings page")]
         [SerializeField] private LuoLegacySettingsPanel legacySettingsPanel;
 
+        [Header("Legacy utility pages")]
+        [SerializeField] private LuoLegacyUtilityPanel utilityPanel;
+
         private LuoGameUI owner;
         private LuoGameServices services;
         private readonly List<LuoLevelDefinition> displayedLevels = new List<LuoLevelDefinition>();
@@ -66,22 +84,33 @@ namespace LUO.GameFramework
         private int selectedCardIndex = -1;
         private bool ignoreScrollCallback;
         private bool initialized;
+        private ViewPage currentPage = ViewPage.Hidden;
+        public LuoApprovedMenuView Approved => GetComponentInChildren<LuoApprovedMenuView>(true);
+        internal LuoLegacyUtilityPanel UtilityData => utilityPanel;
+        private bool? lastReduceMotion;
+        private readonly Dictionary<UnityEngine.UI.Graphic, AccessibilityGraphicState> accessibilityGraphics =
+            new Dictionary<UnityEngine.UI.Graphic, AccessibilityGraphicState>();
+        private readonly Dictionary<VisualEffect, float> originalBackgroundVfxRates =
+            new Dictionary<VisualEffect, float>();
 
         private void Awake() => ResolveReferences();
 
         private void ResolveReferences()
         {
-            homePage ??= FindObject("HomePage");
-            chaptersPage ??= FindObject("ChaptersPage");
-            settingsPage ??= FindObject("SettingsPage");
+            var legacyMenu = transform.Find("MainMenu");
+            var utilityPages = transform.Find("UtilityPages");
+            menuStateMachine ??= legacyMenu != null ? legacyMenu.GetComponent<StateMachine>() : null;
+            homePage ??= legacyMenu != null ? legacyMenu.Find("Main")?.gameObject : null;
+            chaptersPage ??= legacyMenu != null ? legacyMenu.Find("LevelScroll")?.gameObject : null;
+            settingsPage ??= legacyMenu != null ? legacyMenu.Find("Options")?.gameObject : null;
 
-            continueButton ??= FindButton("HomePage/ContinueButton");
-            chaptersButton ??= FindButton("HomePage/ChaptersButton");
-            atlasButton ??= FindButton("HomePage/AtlasButton");
-            recordsButton ??= FindButton("HomePage/RecordsButton");
-            settingsButton ??= FindButton("HomePage/SettingsButton");
-            aboutButton ??= FindButton("HomePage/AboutButton");
-            quitButton ??= FindButton("HomePage/QuitButton");
+            continueButton ??= FindButton("MainMenu/Main/ContinueButton");
+            chaptersButton ??= FindButton("MainMenu/Main/ChaptersButton");
+            atlasButton ??= FindButton("MainMenu/Main/AtlasButton");
+            recordsButton ??= FindButton("MainMenu/Main/RecordsButton");
+            settingsButton ??= FindButton("MainMenu/Main/SettingsButton");
+            aboutButton ??= FindButton("MainMenu/Main/AboutButton");
+            quitButton ??= FindButton("MainMenu/Main/QuitButton");
             homeContinueLabel ??= FindLabel(continueButton);
             homeChapterLabel ??= FindLabel(chaptersButton);
             homeAtlasLabel ??= FindLabel(atlasButton);
@@ -89,28 +118,34 @@ namespace LUO.GameFramework
             homeSettingsLabel ??= FindLabel(settingsButton);
             homeAboutLabel ??= FindLabel(aboutButton);
             homeQuitLabel ??= FindLabel(quitButton);
-            chapterBackButton ??= FindButton("ChaptersPage/LegacyLevelScroll/BackButton");
-            categoryDropdown ??= FindComponent<Dropdown>("ChaptersPage/CategoryDropdown/Bool Toggle/Dropdown");
-            chapterDropdown ??= FindComponent<Dropdown>("ChaptersPage/ChapterDropdown/Bool Toggle/Dropdown");
-            legacySnap ??= FindComponent<SimpleScrollSnap>("ChaptersPage/LegacyLevelScroll/Scroll-Snap");
-            cardTemplate ??= FindObject("ChaptersPage/Templates/LevelCardTemplate");
-            previousCardButton ??= FindButton("ChaptersPage/LegacyLevelScroll/PreviousButton");
-            nextCardButton ??= FindButton("ChaptersPage/LegacyLevelScroll/NextButton");
-            cardCounter ??= FindText("ChaptersPage/ChapterTitle");
-            detailChapter ??= FindText("ChaptersPage/LevelInfo/ChapterName");
-            detailNumber ??= FindText("ChaptersPage/LevelInfo/LevelNumber");
-            detailTitle ??= FindText("ChaptersPage/LevelInfo/LevelTitle");
-            detailStatus ??= FindText("ChaptersPage/LevelInfo/LevelStatus");
-            detailDescription ??= FindText("ChaptersPage/LevelInfo/LevelDescription");
-            detailProgress ??= FindText("ChaptersPage/LevelInfo/LevelProgress");
-            detailRequirements ??= FindText("ChaptersPage/LevelInfo/LevelRequirements");
-            favoriteButton ??= FindButton("ChaptersPage/LevelInfo/FavoriteButton");
+            chapterBackButton ??= FindButton("MainMenu/LevelScroll/Button_Back");
+            if (categoryDropdown == null)
+                categoryDropdown = FindComponent<Dropdown>("MainMenu/LevelScroll/CategoryDropdown/Dropdown") ??
+                                   FindComponent<Dropdown>("MainMenu/LevelScroll/CategoryDropdown/Bool Toggle/Dropdown");
+            if (chapterDropdown == null)
+                chapterDropdown = FindComponent<Dropdown>("MainMenu/LevelScroll/ChapterDropdown/Dropdown") ??
+                                  FindComponent<Dropdown>("MainMenu/LevelScroll/ChapterDropdown/Bool Toggle/Dropdown");
+            legacySnap ??= FindComponent<LuoLevelCardSnap>("MainMenu/LevelScroll/Scroll-Snap");
+            if (cardTemplate == null)
+                cardTemplate = FindObject("MainMenu/LevelScroll/Templates/LevelCardTemplate");
+            previousCardButton ??= FindButton("MainMenu/LevelScroll/Scroll-Snap/Previous");
+            nextCardButton ??= FindButton("MainMenu/LevelScroll/Scroll-Snap/Next");
+            cardCounter ??= FindText("MainMenu/LevelScroll/ChapterTitle");
+            detailChapter ??= FindText("MainMenu/LevelScroll/LevelInfo/ChapterName");
+            detailNumber ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelNumber");
+            detailTitle ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelTitle");
+            detailStatus ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelStatus");
+            detailDescription ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelDescription");
+            detailProgress ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelProgress");
+            detailRequirements ??= FindText("MainMenu/LevelScroll/LevelInfo/LevelRequirements");
+            favoriteButton ??= FindButton("MainMenu/LevelScroll/LevelInfo/FavoriteButton");
             detailFavoriteLabel ??= FindLabel(favoriteButton);
-            levelSettingsButton ??= FindButton("ChaptersPage/LevelInfo/EntrySettingsButton");
-            startLevelButton ??= FindButton("ChaptersPage/StartButton");
-            chapterEmptyText ??= FindText("ChaptersPage/EmptyMessage");
+            levelSettingsButton ??= FindButton("MainMenu/LevelScroll/EntrySettingsButton");
+            startLevelButton ??= FindButton("MainMenu/LevelScroll/StartButton");
+            chapterEmptyText ??= FindText("MainMenu/LevelScroll/EmptyMessage");
 
             legacySettingsPanel ??= settingsPage != null ? settingsPage.GetComponent<LuoLegacySettingsPanel>() : null;
+            utilityPanel ??= utilityPages != null ? utilityPages.GetComponent<LuoLegacyUtilityPanel>() : null;
         }
 
         public void Initialize(LuoGameUI gameUI)
@@ -120,6 +155,17 @@ namespace LUO.GameFramework
             services = LuoGameServices.Instance;
             if (initialized) return;
             initialized = true;
+
+            // The approved view owns the visible controls. Keep the legacy objects and
+            // their serialized references available for projects without the new view.
+            if (Approved != null)
+            {
+                utilityPanel?.SetDataSource(gameUI, services);
+                if (menuStateMachine != null) menuStateMachine.gameObject.SetActive(false);
+                var utilities = transform.Find("UtilityPages");
+                if (utilities != null) utilities.gameObject.SetActive(false);
+                return;
+            }
 
             AddClick(continueButton, () => owner?.MenuContinue());
             AddClick(chaptersButton, () => owner?.ShowChapterBrowser());
@@ -140,18 +186,58 @@ namespace LUO.GameFramework
             {
                 if (SelectedLevel != null) owner?.MenuStartLevel(SelectedLevel.stableId);
             });
-            if (legacySnap != null) legacySnap.OnPanelSelected.AddListener(OnLegacyPanelSelected);
+            if (legacySnap != null) legacySnap.PanelSelected += OnLegacyPanelSelected;
             legacySettingsPanel?.Initialize(gameUI);
+            utilityPanel?.Initialize(gameUI, services);
             SetPage(ViewPage.Hidden);
         }
 
         public void SetPage(ViewPage viewPage)
         {
-            if (homePage != null) homePage.SetActive(viewPage == ViewPage.Home);
-            if (chaptersPage != null) chaptersPage.SetActive(viewPage == ViewPage.Chapters);
-            if (settingsPage != null) settingsPage.SetActive(viewPage == ViewPage.Settings);
-            if (viewPage != ViewPage.Hidden) gameObject.SetActive(true);
-            else gameObject.SetActive(false);
+            currentPage = viewPage;
+            if (viewPage != ViewPage.Settings) legacySettingsPanel?.CancelActiveRebinds();
+            if (viewPage == ViewPage.Hidden)
+            {
+                utilityPanel?.SetPage(LuoLegacyUtilityPanel.Page.Hidden);
+                legacySnap?.SetReduceMotion(false);
+                RestoreBackgroundVfxRates();
+                lastReduceMotion = null;
+                gameObject.SetActive(false);
+                return;
+            }
+
+            if (!gameObject.activeSelf) gameObject.SetActive(true);
+            utilityPanel?.SetPage(viewPage switch
+            {
+                ViewPage.Atlas => LuoLegacyUtilityPanel.Page.Atlas,
+                ViewPage.Records => LuoLegacyUtilityPanel.Page.Records,
+                _ => LuoLegacyUtilityPanel.Page.Hidden
+            });
+
+            if (viewPage == ViewPage.Atlas || viewPage == ViewPage.Records)
+            {
+                SetLegacyMenuState("Main");
+                if (homePage != null) homePage.SetActive(false);
+                if (chaptersPage != null) chaptersPage.SetActive(false);
+                if (settingsPage != null) settingsPage.SetActive(false);
+                return;
+            }
+
+            string stateName = viewPage switch
+            {
+                ViewPage.Home => "Main",
+                ViewPage.Chapters => "LevelScroll",
+                ViewPage.Settings => "Options",
+                _ => string.Empty
+            };
+            if (menuStateMachine != null && !string.IsNullOrEmpty(stateName))
+                SetLegacyMenuState(stateName);
+            else
+            {
+                if (homePage != null) homePage.SetActive(viewPage == ViewPage.Home);
+                if (chaptersPage != null) chaptersPage.SetActive(viewPage == ViewPage.Chapters);
+                if (settingsPage != null) settingsPage.SetActive(viewPage == ViewPage.Settings);
+            }
             if (viewPage == ViewPage.Settings) legacySettingsPanel?.Refresh();
         }
 
@@ -163,7 +249,134 @@ namespace LUO.GameFramework
             group.blocksRaycasts = allowed;
         }
 
+        public void ApplyAccessibilityPreferences()
+        {
+            if (currentPage == ViewPage.Hidden || !gameObject.activeInHierarchy) return;
+            var settings = services?.Settings?.Global;
+            bool reduceMotion = settings?.reduceMotion == true;
+            legacySnap?.SetReduceMotion(reduceMotion);
+            ApplyHighContrast(settings?.highContrast == true);
+
+            if (reduceMotion)
+                SlowBackgroundVfx();
+            else if (lastReduceMotion == true)
+                RestoreBackgroundVfxRates();
+            lastReduceMotion = reduceMotion;
+        }
+
+        private void ApplyHighContrast(bool enabled)
+        {
+            var graphics = GetComponentsInChildren<UnityEngine.UI.Graphic>(true)
+                .Where(graphic => graphic is TMP_Text || graphic is UnityEngine.UI.Text)
+                .ToArray();
+            foreach (var graphic in graphics)
+            {
+                if (graphic == null) continue;
+                if (!accessibilityGraphics.TryGetValue(graphic, out var state))
+                {
+                    var outline = graphic.GetComponent<UnityEngine.UI.Outline>();
+                    state = new AccessibilityGraphicState
+                    {
+                        color = graphic.color,
+                        outline = outline,
+                        hadOutline = outline != null,
+                        outlineEnabled = outline != null && outline.enabled,
+                        outlineColor = outline != null ? outline.effectColor : Color.clear,
+                        outlineDistance = outline != null ? outline.effectDistance : Vector2.zero,
+                        outlineUsesGraphicAlpha = outline != null && outline.useGraphicAlpha
+                    };
+                    accessibilityGraphics.Add(graphic, state);
+                }
+
+                if (!enabled || state.color.a <= 0.01f)
+                {
+                    graphic.color = state.color;
+                    RestoreGraphicOutline(state);
+                    continue;
+                }
+
+                graphic.color = new Color(1f, 1f, 1f, Mathf.Max(0.9f, state.color.a));
+                if (state.outline == null)
+                {
+                    state.outline = graphic.GetComponent<UnityEngine.UI.Outline>();
+                    if (state.outline == null)
+                    {
+                        state.outline = graphic.gameObject.AddComponent<UnityEngine.UI.Outline>();
+                        state.addedOutline = true;
+                    }
+                }
+                state.outline.enabled = true;
+                state.outline.effectColor = new Color(0f, 0f, 0f, 1f);
+                state.outline.effectDistance = new Vector2(1.4f, -1.4f);
+                state.outline.useGraphicAlpha = false;
+            }
+
+            foreach (var staleGraphic in accessibilityGraphics.Keys.Where(graphic => graphic == null).ToArray())
+                accessibilityGraphics.Remove(staleGraphic);
+        }
+
+        private static void RestoreGraphicOutline(AccessibilityGraphicState state)
+        {
+            if (state?.outline == null) return;
+            if (!state.hadOutline && state.addedOutline)
+            {
+                state.outline.enabled = false;
+                return;
+            }
+            state.outline.enabled = state.outlineEnabled;
+            state.outline.effectColor = state.outlineColor;
+            state.outline.effectDistance = state.outlineDistance;
+            state.outline.useGraphicAlpha = state.outlineUsesGraphicAlpha;
+        }
+
+        private void SlowBackgroundVfx()
+        {
+            var effects = UnityEngine.Object.FindObjectsByType<VisualEffect>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var effect in effects)
+            {
+                if (effect == null || !effect.gameObject.scene.IsValid() || !effect.gameObject.scene.isLoaded) continue;
+                if (!originalBackgroundVfxRates.TryGetValue(effect, out float originalRate))
+                {
+                    originalRate = effect.playRate;
+                    originalBackgroundVfxRates.Add(effect, originalRate);
+                }
+                effect.playRate = originalRate * 0.25f;
+            }
+        }
+
+        private void RestoreBackgroundVfxRates()
+        {
+            foreach (var entry in originalBackgroundVfxRates)
+                if (entry.Key != null) entry.Key.playRate = entry.Value;
+            originalBackgroundVfxRates.Clear();
+        }
+
+        private void OnDisable()
+        {
+            RestoreBackgroundVfxRates();
+            lastReduceMotion = null;
+        }
+
         public void RefreshLegacySettings() => legacySettingsPanel?.Refresh();
+        public void CancelLegacyRebinds() => legacySettingsPanel?.CancelActiveRebinds();
+        public bool HasLegacyUtilityPages => utilityPanel != null;
+
+        private void SetLegacyMenuState(string stateName)
+        {
+            if (menuStateMachine == null || string.IsNullOrEmpty(stateName)) return;
+            var action = menuStateMachine.GetComponents<SetStateAction>()
+                .FirstOrDefault(candidate => candidate != null && candidate.StateMachine == menuStateMachine && candidate.state == stateName);
+            if (action != null) action.Execute(gameObject);
+            else menuStateMachine.SetState(stateName);
+        }
+
+        public void RefreshLegacyUtilityPage(ViewPage viewPage)
+        {
+            if (utilityPanel == null) return;
+            utilityPanel.SetPage(viewPage == ViewPage.Atlas
+                ? LuoLegacyUtilityPanel.Page.Atlas
+                : viewPage == ViewPage.Records ? LuoLegacyUtilityPanel.Page.Records : LuoLegacyUtilityPanel.Page.Hidden);
+        }
 
         public void RefreshHome(bool english)
         {
@@ -176,9 +389,16 @@ namespace LUO.GameFramework
             SetLabel(homeAboutLabel, english ? "ABOUT" : "关于 LUO");
             SetLabel(homeQuitLabel, english ? "QUIT" : "退出游戏");
 
-            bool canContinue = services != null && !string.IsNullOrWhiteSpace(services.Progress?.LastLevelId) &&
-                               services.Catalog?.FindLevel(services.Progress.LastLevelId) != null;
+            var lastLevel = services != null && services.Catalog != null && !string.IsNullOrWhiteSpace(services.Progress?.LastLevelId)
+                ? services.Catalog.FindLevel(services.Progress.LastLevelId)
+                : null;
+            bool canContinue = lastLevel != null && services.Catalog.IsPublishedAndUnlocked(lastLevel, services.Progress, out _, english) &&
+                               !string.IsNullOrWhiteSpace(lastLevel.scenePath);
             if (continueButton != null) continueButton.interactable = canContinue;
+            if (homeResumeSummary != null)
+                homeResumeSummary.text = lastLevel != null
+                    ? (english ? "LAST LEVEL  " : "上次游玩  ") + lastLevel.GetName(english)
+                    : string.Empty;
         }
 
         public void RefreshChapters(
@@ -243,19 +463,17 @@ namespace LUO.GameFramework
                     : (english ? "No levels in this chapter yet." : "该章节暂无关卡。");
             }
 
-            if (legacySnap != null)
-                while (legacySnap.NumberOfPanels > 0) legacySnap.Remove(legacySnap.NumberOfPanels - 1);
+            ClearLegacyPanels();
 
             if (cardTemplate != null && legacySnap != null && legacySnap.Content != null)
             {
-                bool active = cardTemplate.activeSelf;
-                cardTemplate.SetActive(true);
                 for (int index = 0; index < displayedLevels.Count; index++)
                 {
                     int cardIndex = index;
                     var level = displayedLevels[index];
                     legacySnap.Add(cardTemplate, index);
                     var card = legacySnap.Content.GetChild(index).gameObject;
+                    if (!card.activeSelf) card.SetActive(true);
                     card.name = "Level_" + level.stableId;
                     var button = card.GetComponent<Button>();
                     if (button == null) button = card.AddComponent<Button>();
@@ -266,6 +484,13 @@ namespace LUO.GameFramework
                     var status = FindText(card.transform, "CardStatus");
                     if (number != null) number.text = level.displayNumber;
                     if (title != null) title.text = level.GetName(english);
+                    bool hasPreview = level.previewImage != null;
+                    var previewHint = FindText(card.transform, "PreviewFallbackText");
+                    if (previewHint != null)
+                    {
+                        previewHint.text = english ? "Preview image not configured" : "预览图未配置";
+                        previewHint.gameObject.SetActive(!hasPreview);
+                    }
                     bool available = services.Catalog.IsPublishedAndUnlocked(level, services.Progress, out string reason, english) && !string.IsNullOrWhiteSpace(level.scenePath);
                     if (!available && string.IsNullOrWhiteSpace(reason) && level.status == LuoContentStatus.Published)
                         reason = english ? "Scene unavailable." : "关卡场景未配置。";
@@ -273,12 +498,14 @@ namespace LUO.GameFramework
                     var image = card.GetComponent<Image>();
                     if (image != null)
                     {
-                        image.sprite = level.previewImage;
-                        image.color = level.previewImage != null ? Color.white : new Color(0.035f, 0.065f, 0.085f, 1f);
+                        var templateImage = cardTemplate.GetComponent<Image>();
+                        var legacyPreview = templateImage != null ? templateImage.sprite : null;
+                        image.sprite = hasPreview ? level.previewImage : legacyPreview;
+                        image.material = null;
+                        image.color = Color.white;
                     }
                     displayedCardButtons.Add(button);
                 }
-                cardTemplate.SetActive(active);
             }
 
             int indexToSelect = displayedLevels.FindIndex(x => string.Equals(x.stableId, selectedLevelId, StringComparison.OrdinalIgnoreCase));
@@ -286,10 +513,6 @@ namespace LUO.GameFramework
             selectedCardIndex = -1;
             if (indexToSelect >= 0) SelectCard(indexToSelect, selectLevel, english, true, false);
             else ShowNoSelection(english);
-
-            if (cardCounter != null) cardCounter.text = chapter != null
-                ? $"{chapter.displayNumber}  {chapter.GetName(english)}"
-                : (english ? "Select a chapter" : "选择章节");
 
             if (favoriteButton != null)
             {
@@ -301,11 +524,22 @@ namespace LUO.GameFramework
         private LuoLevelDefinition SelectedLevel => selectedCardIndex >= 0 && selectedCardIndex < displayedLevels.Count
             ? displayedLevels[selectedCardIndex] : null;
 
+        private void ClearLegacyPanels()
+        {
+            if (legacySnap == null || legacySnap.Content == null) return;
+
+            legacySnap.Clear();
+            legacySnap.StartingPanel = 0;
+        }
+
         private void SelectCard(int index, Action<string> selectLevel, bool english, bool animateScroll = true, bool sendSelection = true)
         {
             if (index < 0 || index >= displayedLevels.Count) { ShowNoSelection(english); return; }
             selectedCardIndex = index;
             var level = displayedLevels[index];
+            if (cardCounter != null) cardCounter.text = $"{index + 1:00} / {displayedLevels.Count:00}";
+            for (int cardIndex = 0; cardIndex < displayedCardButtons.Count; cardIndex++)
+                SetButtonSelected(displayedCardButtons[cardIndex], cardIndex == index);
             if (sendSelection) selectLevel?.Invoke(level.stableId);
             UpdateSelectedLevel(level, english);
             if (previousCardButton != null) previousCardButton.interactable = index > 0;
@@ -330,6 +564,12 @@ namespace LUO.GameFramework
         {
             if (ignoreScrollCallback || index < 0 || index >= displayedLevels.Count || index == selectedCardIndex) return;
             SelectCard(index, id => owner?.MenuSelectLevel(id), services?.Settings?.Global?.english == true, false);
+        }
+
+        private void OnDestroy()
+        {
+            RestoreBackgroundVfxRates();
+            if (legacySnap != null) legacySnap.PanelSelected -= OnLegacyPanelSelected;
         }
 
         private void UpdateSelectedLevel(LuoLevelDefinition level, bool english)
@@ -389,8 +629,10 @@ namespace LUO.GameFramework
         private string StatusLabel(LuoLevelDefinition level, string reason, bool english)
         {
             if (level == null) return string.Empty;
-            if (level.status == LuoContentStatus.Unpublished) return english ? "UNPUBLISHED" : "未发布";
-            if (level.status == LuoContentStatus.Development) return english ? "IN DEVELOPMENT" : "开发中";
+            if (level.status == LuoContentStatus.Unpublished)
+                return english ? "UNPUBLISHED · Not published yet." : "未发布 · 尚未发布。";
+            if (level.status == LuoContentStatus.Development)
+                return english ? "IN DEVELOPMENT · In development." : "开发中 · 内容仍在制作。";
             if (!string.IsNullOrWhiteSpace(reason)) return reason;
             if (services?.Progress.IsContentComplete(level.stableId) == true) return english ? "COMPLETED" : "已完成";
             var progress = services?.Progress.GetLevel(level.stableId);
@@ -424,12 +666,17 @@ namespace LUO.GameFramework
         private static void SetButtonSelected(Button button, bool selected)
         {
             if (button == null) return;
-            var image = button.targetGraphic as Image;
-            if (image != null) image.color = selected ? new Color(0.16f, 0.49f, 0.47f, 0.92f) : new Color(0.07f, 0.13f, 0.18f, 0.86f);
+            var outline = button.GetComponent<UnityEngine.UI.Outline>();
+            if (outline != null)
+            {
+                outline.effectColor = selected ? new Color(0.25f, 0.88f, 0.78f, 1f) : Color.clear;
+                outline.effectDistance = selected ? new Vector2(5f, -5f) : Vector2.zero;
+            }
             var colors = button.colors;
-            colors.normalColor = selected ? new Color(0.16f, 0.49f, 0.47f, 0.92f) : new Color(0.07f, 0.13f, 0.18f, 0.86f);
-            colors.highlightedColor = new Color(0.28f, 0.77f, 0.69f, 0.95f);
-            colors.pressedColor = new Color(0.12f, 0.35f, 0.35f, 0.96f);
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.88f, 0.96f, 0.96f, 1f);
+            colors.pressedColor = new Color(0.72f, 0.86f, 0.87f, 1f);
+            colors.selectedColor = Color.white;
             button.colors = colors;
         }
     }

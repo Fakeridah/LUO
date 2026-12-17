@@ -3,8 +3,10 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Random = UnityEngine.Random;
 using Ridah.URPPostProcessing;
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEditor.Rendering;
+#endif
 using UnityEngine.Rendering.Universal;
 namespace Ridah.URPPostProcessing
 {

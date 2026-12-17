@@ -1,4 +1,4 @@
-﻿// Sprite lit default shader but with adjustable srcMode, dstMode, and blendOp
+// Sprite lit default shader but with adjustable srcMode, dstMode, and blendOp
 
 Shader "Custom/Blend Mode"
 {
@@ -52,6 +52,7 @@ Shader "Custom/Blend Mode"
             #pragma multi_compile USE_SHAPE_LIGHT_TYPE_3 __
             // #pragma multi_compile _BLENDMODE_LIGHTERCOLOR _BLENDMODE_EXCLUSION
 
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Core2D.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/CombinedShapeLightShared.hlsl"
 
             struct Attributes

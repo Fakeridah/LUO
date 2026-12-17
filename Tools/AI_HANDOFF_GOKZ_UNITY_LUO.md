@@ -102,6 +102,18 @@
 - Unity Editor 的场景、组件和 Console 状态通过 Unity CLI MCP 查询；代码/资源静态索引通过 `luo_project` 查询。项目本地 `.codex/config.toml` 包含本机启动配置，由 `.gitignore` 排除，不上传。
 - 新增功能或命令时，命令本身使用现有 `AutoRegisterConsoleCommand` / `ConsoleCommandCatalog` 机制；需要中文自然语言检索时，把中英文叫法和关键类型补入 `feature_aliases.json`。项目 MCP 只读，不提供暂存、提交或推送操作。
 
+## 菜单字体对齐（2026-12-17）
+
+- 菜单原先会在同一个 TMP 文本内混用定稿重建字形与 Noto 回退字形。编辑器逐字检查发现「减少动态效果」前两字来自 LuoReferenceText，后四字来自 LuoApprovedSans。旧文本的逐字基线相同，视觉差异来自字形来源。
+- 菜单 Prefab 的 24 个文本组件及运行时绑定已统一使用 Noto Sans CJK SC Regular，首页选中项使用同族 Bold。移除了文字横向拉伸、手动字距与 TAA 标题的基线偏移。菜单生成器也改为使用同一字体家族。
+- Unity 编译完成，编辑器预览中检查了「减少动态效果」「高对比度」「画质预设」「渲染比例」「时间抗锯齿」，均使用 LuoApprovedSans，逐字基线差为 0。本次未进入 Play Mode。详细记录见 [UI 与设置](../Docs/UI_AND_SETTINGS.md) 和 [菜单实施记录](../Assets/Ridah/GameFramework/Docs~/MENU_UI_HANDOFF.md)。
+
+## 图鉴搜索光标对齐（2026-12-17）
+
+- 搜索输入文字与占位文字由 TMP MidlineLeft 改为 Left，Prefab 和生成器保持一致。编辑器预览复现了光标比字形中心高 27 个设计单位的问题，修改后中心差约 1.2 个单位。
+- Unity 未报告编译失败，未进入 Play Mode。详情见 [UI 与设置](../Docs/UI_AND_SETTINGS.md) 和 [菜单实施记录](../Assets/Ridah/GameFramework/Docs~/MENU_UI_HANDOFF.md)。
+- 后续修正底图遮挡光标和文字选区的问题。搜索框增加 TextArea，选区使用半透明橙色。设置行不显示勾。选项列表居中，当前选项的勾紧贴文字右侧，点击文字以外的区域关闭列表。编辑器预览验证了布局和点击处理逻辑。
+
 ## 当前工作状态
 
 - 交接时先用 `git status --short` 确认工作区状态；不要重置、覆盖或清理用户未授权处理的改动。

@@ -28,6 +28,10 @@
 
 运动启用时 `EnableSourceCollision` 停用旧 `CharacterController`，使用 `GokzSourceHull` 的 `BoxCollider`；角色位置仍由运动代码写入 Transform，碰撞路径使用 `Physics.BoxCastNonAlloc`、`OverlapBoxNonAlloc` 等 Unity 查询。`GetCollisionMask` 从玩家 Layer 的 Unity 碰撞矩阵生成掩码；普通地面不要求特殊的 `Wall` 组件。表面参数通过 `GokzSurfaceProperties.Resolve` 取得：默认摩擦、速度系数、跳跃系数均为 `1`，`Ice`/`Ladder` 标签和自定义表面/运动体积可覆盖。零厚度 MeshCollider、坡面、窄缝及传送门洞口需要单独复测。
 
+贴墙跳跃使用 Source `CGameMovement::TryPlayerMove` / `ClipVelocity` 的碰撞平面裁剪方式，并保留 GOKZ `gokz-momsurffix.sp` 的重试路径。Unity 的 `TryGetNearestHit` 与地面探测保留有距离命中的原始法线。只有零距离起点命中才调用 `TryGetShallowStartSolidNormal`，盒体无穿透时按两个盒体的分离轴恢复接触方向，避免用角色中心到方块最近点的斜线产生虚假的上推或顶头。该处理在每个运动 tick 的扫掠和地面分类中生效，碰撞皮肤仍为 0.001 Unity 单位。它不改变起跳速度、重力或台阶高度。
+
+已用 Unity 中的盒体几何检查验证墙面、悬空侧面、真实顶面和旋转墙面的法线。运行时程序集与编辑器程序集已独立编译通过。新增的贴墙跳跃和撞顶编辑器测试尚待 Unity 退出 Play Mode 并重新编译后运行。
+
 `LZM` 将失重、反向重力写入 `MoveData`；核心按重力方向切换运动 up 轴，视角高度也按方向换算。这是 LUO 的扩展，不能直接归因于原版 GOKZ。当前测试绑定为 `FirstRoom` 输入图中的 `Q`（`GravityShift`），会启用重力效果并切换方向；与场景 `PlayerAction.GravityShift` 共用同一入口。控制台打开时不处理此键。传送门会影响角色位置、眼位与落地状态；查传送后速度或跳跃时要包含 `PortablePlayer`、`PlayerAiming` 和相关 Portal 脚本。
 
 `RidahSimpleCameraController` 用 `C` 切换 noclip，并禁用常规角色/瞄准控制。进入时按 `MoveData.reverseGravity` 将相机 roll 直接设为 0°/−180°，避免禁用玩家组件时冻结在渐变中途。输入也显式跟随重力：正常重力 E 上/Q 下，反重力 Q 上/E 下，A/D 侧向翻转，W/S 沿视线方向不变。鼠标 pitch/yaw 使用与 `PlayerAiming` 相同的重力符号。

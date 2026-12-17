@@ -15,12 +15,12 @@ using RidahFPS.Controllers;
 
 namespace LUO.GameFramework
 {
-    public sealed class LuoGameUI : MonoBehaviour
+    public sealed partial class LuoGameUI : MonoBehaviour
     {
         private enum Page { Main, Chapters, LevelSettings, Pause, Results, Settings, Atlas, Records, About, Technical, Confirm, Play, Loading, Error }
         private enum SettingsTab { Display, Audio, Controls, Hud, Accessibility, Language, Saves }
         private enum AtlasFilter { All, Recent, Favorites, Unfinished }
-        private enum ConfirmAction { None, Quit, DeleteSave, ReturnMenu }
+        private enum ConfirmAction { None, Quit, DeleteSave, ReturnMenu, DisplayResolution, ResetSettings }
 
         private static readonly Color Ink = Hex("#101820");
         private static readonly Color Panel = Hex("#182531");
@@ -52,8 +52,12 @@ namespace LUO.GameFramework
         private GameObject loadingBar;
         private GameObject loadingBarContainer;
         private GameObject loadingIcon;
+        private Image loadingArt;
+        private Image loadingScrim;
+        private TMP_Text loadingHeading;
         private TMP_Text notificationText;
         private CanvasGroup notificationGroup;
+        private Vector2 notificationCanvasSize;
         private AudioSource uiAudio;
         private AudioClip clickClip;
         private AudioClip cancelClip;
@@ -73,6 +77,7 @@ namespace LUO.GameFramework
         private LuoGlobalSettingsData workingSettings;
         private LuoLevelSessionOptions sessionDraft;
         private InputActionRebindingExtensions.RebindingOperation activeRebind;
+        private InputActionAsset settingsRebindActions;
         private float notificationTimer;
         private Coroutine presentationRoutine;
         private float categoryScroll = 1f;
@@ -85,6 +90,9 @@ namespace LUO.GameFramework
         private string resultSource;
         private string confirmMessage = string.Empty;
         private Action customConfirm;
+        private LuoGlobalSettingsData pendingDisplaySettings;
+        private float displayConfirmRemaining;
+        private TMP_Text confirmCountdownText;
         private RectTransform atlasResults;
         public string SelectedChapterId => selectedChapterId;
 
@@ -101,6 +109,7 @@ namespace LUO.GameFramework
                 menuPrefabView = Instantiate(menuPrefab, canvas.transform, false);
                 menuPrefabView.name = "LUO Menu Prefab View";
                 menuPrefabView.Initialize(this);
+                DisableLegacyMenuCanvas();
             }
             BuildLoadingOverlay();
             BuildNotification();
@@ -109,7 +118,23 @@ namespace LUO.GameFramework
             Render();
         }
 
-        private void OnDestroy() => CancelRebind();
+        private void DisableLegacyMenuCanvas()
+        {
+            if (menuPrefabView == null) return;
+            var legacyMenuRoot = GameObject.Find("Canvas/MainMenu");
+            var legacyCanvas = legacyMenuRoot != null ? legacyMenuRoot.GetComponentInParent<Canvas>() : null;
+            var prefabCanvas = menuPrefabView.GetComponentInParent<Canvas>();
+            if (legacyCanvas != null && legacyCanvas != prefabCanvas)
+                legacyCanvas.enabled = false;
+        }
+
+        private void OnDestroy()
+        {
+            services?.Settings?.CancelDisplayResolutionPreview();
+            CancelRebind();
+            menuPrefabView?.CancelLegacyRebinds();
+            DisposeSettingsRebindActions();
+        }
 
         private static TMP_FontAsset CreateFrameworkFont()
         {
@@ -126,13 +151,31 @@ namespace LUO.GameFramework
 
         private void Update()
         {
+            if (pendingDisplaySettings != null && page == Page.Confirm)
+            {
+                displayConfirmRemaining -= Time.unscaledDeltaTime;
+                menuPrefabView?.Approved?.UpdateCountdown(Mathf.Max(0, Mathf.CeilToInt(displayConfirmRemaining)), English);
+                if (confirmCountdownText != null)
+                    confirmCountdownText.text = T(
+                        $"剩余 {Mathf.Max(0, Mathf.CeilToInt(displayConfirmRemaining))} 秒，超时将还原。",
+                        $"Reverting in {Mathf.Max(0, Mathf.CeilToInt(displayConfirmRemaining))} seconds.");
+                if (displayConfirmRemaining <= 0f)
+                {
+                    CloseDisplayConfirmation(true);
+                    return;
+                }
+            }
             if (notificationTimer > 0f)
             {
                 notificationTimer -= Time.unscaledDeltaTime;
                 if (notificationGroup != null)
+                {
+                    PositionNotification();
                     notificationGroup.alpha = services?.Settings?.Global?.reduceMotion == true
                         ? (notificationTimer > 0f ? 1f : 0f)
                         : Mathf.Clamp01(notificationTimer * 2.5f);
+                    if (notificationTimer <= 0f) notificationGroup.gameObject.SetActive(false);
+                }
             }
             if (page == Page.Play && services != null && services.CurrentLevel != null)
             {
@@ -145,7 +188,15 @@ namespace LUO.GameFramework
             }
             if (externalInputContextBlocked) return;
             var keyboard = Keyboard.current;
+            if (page == Page.Settings && activeRebind == null && keyboard?.rKey.wasPressedThisFrame == true &&
+                menuPrefabView?.Approved?.OverlayOpen != true && !IsTextEntryFocused())
+            {
+                ResetSettingsDraftToDefaults();
+                return;
+            }
             if (keyboard == null || !keyboard.escapeKey.wasPressedThisFrame) return;
+            if (menuPrefabView?.Approved != null && menuPrefabView.Approved.ClosePreviewFocus()) return;
+            if (page != Page.Confirm && menuPrefabView?.Approved != null && menuPrefabView.Approved.CloseOverlay()) return;
             if (activeRebind != null)
             {
                 CancelRebind();
@@ -168,7 +219,10 @@ namespace LUO.GameFramework
         public void Refresh()
         {
             if (services == null) services = LuoGameServices.Instance;
-            if (page == Page.Atlas) RenderAtlasResults();
+            if (menuPrefabView?.Approved != null) { Render(); return; }
+            if (page == Page.Atlas && menuPrefabView != null && menuPrefabView.HasLegacyUtilityPages)
+                menuPrefabView.RefreshLegacyUtilityPage(LuoMenuPrefabView.ViewPage.Atlas);
+            else if (page == Page.Atlas) RenderAtlasResults();
             else Render();
         }
 
@@ -183,7 +237,9 @@ namespace LUO.GameFramework
                 group.interactable = allowInput;
                 group.blocksRaycasts = allowInput;
             }
-            menuPrefabView?.SetInputAllowed(allowInput && (page == Page.Main || page == Page.Chapters || page == Page.Settings));
+            menuPrefabView?.SetInputAllowed(allowInput && (menuPrefabView.Approved != null ||
+                page == Page.Main || page == Page.Chapters || page == Page.Settings));
+            if (menuPrefabView?.Approved != null) menuPrefabView.Approved.SetBlocked(!allowInput);
         }
 
         public void ShowMainMenu()
@@ -196,18 +252,41 @@ namespace LUO.GameFramework
 
         public void ShowChapterBrowser()
         {
+            approvedCatalogLegacy = false;
+            approvedCatalogSearch = "";
+            approvedCatalogPage = 0;
             pageStack.Clear();
             page = Page.Chapters;
             Render();
         }
 
         public void MenuContinue() => services?.ContinueGame();
-        public void MenuOpenAtlas() => Push(Page.Atlas);
+        public void MenuOpenAtlas()
+        {
+            approvedAtlasReading = false;
+            approvedAtlasHistory.Clear();
+            Push(Page.Atlas);
+        }
         public void MenuOpenRecords() => Push(Page.Records);
         public void MenuOpenAbout() => Push(Page.About);
         public void MenuOpenSettings() => OpenSettings();
         public void MenuQuit() => Confirm(ConfirmAction.Quit);
         public void MenuBack() { PlayClick(true); GoBack(); }
+
+        public void MenuNavigateToLevel(string levelId)
+        {
+            var row = FlattenLevels().FirstOrDefault(item => string.Equals(item.level.stableId, levelId, StringComparison.OrdinalIgnoreCase));
+            if (row == null) return;
+            approvedCatalogLegacy = !IsRenderCatalogLevel(row.level);
+            approvedCatalogSearch = "";
+            approvedCatalogPage = 0;
+            selectedCategoryId = row.category.stableId;
+            selectedChapterId = row.chapter.stableId;
+            selectedLevelId = row.level.stableId;
+            if (page == Page.Atlas || page == Page.Records) pageStack.Push(page);
+            page = Page.Chapters;
+            Render();
+        }
         public LuoGlobalSettingsData GetSettingsDraftSnapshot()
         {
             workingSettings ??= services?.Settings?.CloneGlobal();
@@ -222,8 +301,8 @@ namespace LUO.GameFramework
 
         public InputActionAsset GetSettingsRebindActions()
         {
-            var player = FindFirstObjectByType<PlayerInput>();
-            return player?.actions ?? services?.Settings?.RebindActions;
+            settingsRebindActions ??= CreateSettingsRebindActions();
+            return settingsRebindActions;
         }
 
         public void ApplySettingsDraft() => ApplySettings();
@@ -290,8 +369,17 @@ namespace LUO.GameFramework
         {
             page = Page.Loading;
             if (loadingRoot != null) loadingRoot.SetActive(true);
+            var level = services?.Catalog?.GetLevels().FirstOrDefault(l => l.scenePath == path);
+            if (loadingArt != null)
+            {
+                loadingArt.sprite = level?.loadingBackground;
+                loadingArt.gameObject.SetActive(loadingArt.sprite != null);
+                loadingScrim.gameObject.SetActive(loadingArt.sprite != null);
+            }
             if (loadingText != null) loadingText.text = T("正在加载内容", "Loading content");
-            if (percentageText != null) percentageText.text = "0%";
+            if (loadingHeading != null) loadingHeading.text = T("加载关卡", "Loading level");
+            if (percentageText != null) percentageText.text = string.Empty;
+            if (loadingBar != null) loadingBar.GetComponent<RectTransform>().sizeDelta = new Vector2(0, 0);
             Render();
         }
 
@@ -336,8 +424,10 @@ namespace LUO.GameFramework
         {
             if (notificationText == null) return;
             notificationText.text = message ?? string.Empty;
+            notificationText.color = warning ? LuoApprovedMenuView.Orange : LuoApprovedMenuView.White;
+            PositionNotification(true);
+            notificationGroup.gameObject.SetActive(true);
             notificationGroup.alpha = 1f;
-            notificationGroup.GetComponent<Image>().color = warning ? new Color(Danger.r, Danger.g, Danger.b, 0.96f) : new Color(Accent.r, Accent.g, Accent.b, 0.96f);
             notificationTimer = 4f;
         }
 
@@ -384,31 +474,72 @@ namespace LUO.GameFramework
 
         private void BuildLoadingOverlay()
         {
-            loadingRoot = MakeImage(canvas.transform, "LoadingOverlay", new Color(Ink.r, Ink.g, Ink.b, 0.97f)).gameObject;
+            loadingRoot = MakeImage(canvas.transform, "LoadingOverlay", Color.black).gameObject;
             Stretch(loadingRoot.GetComponent<RectTransform>());
-            loadingIcon = MakeImage(loadingRoot.transform, "LoadingAccent", Accent).gameObject;
-            SetAnchors(loadingIcon.GetComponent<RectTransform>(), new Vector2(0.5f, 0.53f), new Vector2(0.5f, 0.53f), new Vector2(-5f, -5f), new Vector2(5f, 5f));
-            MakeText(loadingRoot.transform, "LoadingHeading", 32, White, TextAlignmentOptions.Center, new Vector2(0.2f, 0.61f), new Vector2(0.8f, 0.7f)).text = T("正在加载内容", "Loading content");
-            loadingText = MakeLegacyText(loadingRoot.transform, "LoadingStatus", 19, Muted, TextAnchor.MiddleCenter);
-            SetAnchors(loadingText.rectTransform, new Vector2(0.2f, 0.52f), new Vector2(0.8f, 0.6f), Vector2.zero, Vector2.zero);
-            loadingBarContainer = MakeImage(loadingRoot.transform, "LoadingBarContainer", PanelLight).gameObject;
-            SetAnchors(loadingBarContainer.GetComponent<RectTransform>(), new Vector2(0.25f, 0.455f), new Vector2(0.75f, 0.468f), Vector2.zero, Vector2.zero);
-            loadingBar = MakeImage(loadingBarContainer.transform, "LoadingProgress", Accent).gameObject;
+            loadingArt = MakeImage(loadingRoot.transform, "LoadingArt", Color.white, Vector2.zero, Vector2.one);
+            loadingArt.preserveAspect = true; loadingArt.raycastTarget = false;
+            loadingScrim = MakeImage(loadingRoot.transform, "LoadingScrim", new Color(0, 0, 0, .85f), Vector2.zero, Vector2.one);
+            loadingScrim.raycastTarget = false;
+            loadingArt.gameObject.SetActive(false); loadingScrim.gameObject.SetActive(false);
+            loadingIcon = MakeImage(loadingRoot.transform, "LoadingAccent", LuoApprovedMenuView.Orange).gameObject;
+            SetAnchors(loadingIcon.GetComponent<RectTransform>(), new Vector2(.5f, .67f), new Vector2(.5f, .67f), new Vector2(-4, -4), new Vector2(4, 4));
+            loadingHeading = MakeText(loadingRoot.transform, "LoadingHeading", 32, LuoApprovedMenuView.White, TextAlignmentOptions.Center, new Vector2(.2f, .57f), new Vector2(.8f, .64f));
+            var approvedFont = Resources.Load<TMP_FontAsset>("Menu/LuoApprovedSans");
+            if (approvedFont != null) loadingHeading.font = approvedFont;
+            loadingHeading.text = T("加载关卡", "Loading level");
+            loadingText = MakeLegacyText(loadingRoot.transform, "LoadingStatus", 19, new Color(.75f, .75f, .75f), TextAnchor.MiddleCenter);
+            if (approvedFont != null && approvedFont.sourceFontFile != null) loadingText.font = approvedFont.sourceFontFile;
+            SetAnchors(loadingText.rectTransform, new Vector2(.2f, .50f), new Vector2(.8f, .55f), Vector2.zero, Vector2.zero);
+            loadingBarContainer = MakeImage(loadingRoot.transform, "LoadingBarContainer", new Color(1, 1, 1, .025f)).gameObject;
+            loadingBarContainer.GetComponent<Image>().raycastTarget = false;
+            SetAnchors(loadingBarContainer.GetComponent<RectTransform>(), new Vector2(.25f, .465f), new Vector2(.75f, .468f), Vector2.zero, Vector2.zero);
+            loadingBar = MakeImage(loadingBarContainer.transform, "LoadingProgress", LuoApprovedMenuView.Orange).gameObject;
+            loadingBar.GetComponent<Image>().raycastTarget = false;
             SetAnchors(loadingBar.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
             loadingBar.GetComponent<RectTransform>().pivot = new Vector2(0f, 0.5f);
-            percentageText = MakeLegacyText(loadingRoot.transform, "LoadingPercentage", 16, White, TextAnchor.MiddleRight);
-            SetAnchors(percentageText.rectTransform, new Vector2(0.25f, 0.4f), new Vector2(0.75f, 0.45f), Vector2.zero, Vector2.zero);
+            percentageText = MakeLegacyText(loadingRoot.transform, "LoadingPercentage", 16, LuoApprovedMenuView.White, TextAnchor.MiddleRight);
+            SetAnchors(percentageText.rectTransform, new Vector2(.25f, .41f), new Vector2(.75f, .45f), Vector2.zero, Vector2.zero);
             loadingRoot.SetActive(false);
         }
 
         private void BuildNotification()
         {
-            var panel = MakeImage(canvas.transform, "Notification", Accent);
+            var panel = MakeImage(canvas.transform, "Notification", new Color(.008f, .008f, .008f, .98f));
+            panel.raycastTarget = false;
             notificationGroup = panel.gameObject.AddComponent<CanvasGroup>();
-            SetAnchors(panel.rectTransform, new Vector2(0.23f, 0.88f), new Vector2(0.77f, 0.96f), Vector2.zero, Vector2.zero);
-            notificationText = MakeText(panel.transform, "NotificationText", 19, Ink, TextAlignmentOptions.Center, Vector2.zero, Vector2.one);
-            notificationText.margin = new Vector4(20, 10, 20, 10);
+            notificationGroup.blocksRaycasts = false;
+            notificationGroup.interactable = false;
+            PositionNotification(true);
+            var accent = MakeImage(panel.transform, "NotificationAccent", LuoApprovedMenuView.Orange);
+            accent.raycastTarget = false;
+            LuoApprovedMenuView.Place(accent.rectTransform, 0, 20, 28, 3);
+            var rule = MakeImage(panel.transform, "NotificationRule", new Color(1, 1, 1, .025f));
+            rule.raycastTarget = false;
+            LuoApprovedMenuView.Place(rule.rectTransform, 19, 43, 704, 1);
+            notificationText = MakeText(panel.transform, "NotificationText", 22, LuoApprovedMenuView.White, TextAlignmentOptions.MidlineLeft, Vector2.zero, Vector2.one);
+            var approvedFont = Resources.Load<TMP_FontAsset>("Menu/LuoApprovedSans");
+            if (approvedFont != null) notificationText.font = approvedFont;
+            notificationText.margin = new Vector4(47, 0, 14, 0);
+            notificationText.textWrappingMode = TextWrappingModes.NoWrap;
+            notificationText.overflowMode = TextOverflowModes.Ellipsis;
             notificationGroup.alpha = 0f;
+            panel.gameObject.SetActive(false);
+        }
+
+        private void PositionNotification(bool force = false)
+        {
+            if (canvas == null || notificationGroup == null) return;
+            var canvasRect = (RectTransform)canvas.transform;
+            var size = canvasRect.rect.size;
+            if (size.x <= 0 || size.y <= 0 || (!force && size == notificationCanvasSize)) return;
+            notificationCanvasSize = size;
+            float scale = Mathf.Min(size.x / LuoApprovedMenuView.DesignSize.x, size.y / LuoApprovedMenuView.DesignSize.y);
+            var rect = (RectTransform)notificationGroup.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
+            rect.pivot = new Vector2(0, 1);
+            rect.sizeDelta = new Vector2(723, 44);
+            rect.localScale = Vector3.one * scale;
+            rect.anchoredPosition = new Vector2((56 - 1672 / 2f) * scale, (941 / 2f - 778) * scale);
         }
 
         private void BuildUiAudio()
@@ -451,11 +582,17 @@ namespace LUO.GameFramework
 
         private void Render()
         {
+            if (menuPrefabView != null && menuPrefabView.Approved != null && page != Page.Play && page != Page.Loading)
+            {
+                RenderApproved();
+                return;
+            }
             if (services == null) services = LuoGameServices.Instance;
             if (body == null || titleText == null) return;
             foreach (Transform child in body) Destroy(child.gameObject);
             bool isPlay = page == Page.Play;
-            bool usesPrefabPage = menuPrefabView != null && (page == Page.Main || page == Page.Chapters || page == Page.Settings);
+            bool usesPrefabPage = menuPrefabView != null && (page == Page.Main || page == Page.Chapters || page == Page.Settings ||
+                (menuPrefabView.HasLegacyUtilityPages && (page == Page.Atlas || page == Page.Records)));
             bool showMenuBackground = page == Page.Main || page == Page.Chapters || page == Page.Settings || page == Page.Atlas || page == Page.Records || page == Page.About || page == Page.Technical || page == Page.Confirm || page == Page.Error;
             bool showWindow = page != Page.Loading;
             window.gameObject.SetActive(showWindow && !usesPrefabPage);
@@ -466,6 +603,8 @@ namespace LUO.GameFramework
                     Page.Main => LuoMenuPrefabView.ViewPage.Home,
                     Page.Chapters => LuoMenuPrefabView.ViewPage.Chapters,
                     Page.Settings => LuoMenuPrefabView.ViewPage.Settings,
+                    Page.Atlas => LuoMenuPrefabView.ViewPage.Atlas,
+                    Page.Records => LuoMenuPrefabView.ViewPage.Records,
                     _ => LuoMenuPrefabView.ViewPage.Hidden
                 });
                 menuPrefabView.SetInputAllowed(!externalInputContextBlocked && usesPrefabPage);
@@ -486,8 +625,14 @@ namespace LUO.GameFramework
                 case Page.Pause: title = T("已暂停", "Paused"); subtitle = services?.CurrentLevel != null ? DisplayName(services.CurrentLevel) : string.Empty; RenderPause(); break;
                 case Page.Results: title = T("关卡结算", "Level Complete"); subtitle = resultLevel != null ? DisplayName(resultLevel) : string.Empty; RenderResults(); break;
                 case Page.Settings: title = T("游戏设置", "Game Settings"); subtitle = T("应用后从菜单与暂停页使用同一组全局偏好。", "Applied preferences are shared by menu and pause settings."); RenderSettings(); break;
-                case Page.Atlas: title = T("渲染图鉴", "Render Atlas"); subtitle = T("可按编号、中英文名和缩写检索。", "Search by number, Chinese or English name, and abbreviation."); RenderAtlas(); break;
-                case Page.Records: title = T("游戏记录", "Records"); subtitle = T("完成状态、最佳成绩与最近游玩。", "Completion state, best times, and recent plays."); RenderRecords(); break;
+                case Page.Atlas:
+                    title = T("渲染图鉴", "Render Atlas"); subtitle = T("可按编号、中英文名和缩写检索。", "Search by number, Chinese or English name, and abbreviation.");
+                    if (!usesPrefabPage) RenderAtlas();
+                    break;
+                case Page.Records:
+                    title = T("游戏记录", "Records"); subtitle = T("完成状态、最佳成绩与最近游玩。", "Completion state, best times, and recent plays.");
+                    if (!usesPrefabPage) RenderRecords();
+                    break;
                 case Page.About: title = T("关于 LUO", "About LUO"); subtitle = T("空间、渲染与运动系统的测试框架。", "A framework for spatial, rendering, and movement experiments."); RenderAbout(); break;
                 case Page.Technical: title = T("关卡信息", "Level Information"); subtitle = services?.CurrentLevel != null ? DisplayName(services.CurrentLevel) : string.Empty; RenderTechnical(); break;
                 case Page.Confirm: title = T("确认操作", "Confirm Action"); subtitle = T("请确认后继续。", "Confirm before continuing."); RenderConfirm(); break;
@@ -500,6 +645,7 @@ namespace LUO.GameFramework
             footerText.text = page == Page.Play
                 ? T("Esc 暂停 · GOKZ 速度与计时由现有 GokzHud 提供", "Esc pauses · GokzHud owns the existing speed and timer displays")
                 : T("LUO Game Framework  ·  Unity 6.6", "LUO Game Framework  ·  Unity 6.6");
+            menuPrefabView?.ApplyAccessibilityPreferences();
             if (presentationRoutine != null) StopCoroutine(presentationRoutine);
             bool animate = showWindow && services?.Settings?.Global?.reduceMotion != true;
             presentationRoutine = StartCoroutine(PresentPage(animate));
@@ -508,7 +654,8 @@ namespace LUO.GameFramework
         private IEnumerator PresentPage(bool animate)
         {
             var group = menuPrefabView != null && menuPrefabView.gameObject.activeSelf &&
-                        (page == Page.Main || page == Page.Chapters || page == Page.Settings)
+                        (page == Page.Main || page == Page.Chapters || page == Page.Settings ||
+                         (menuPrefabView.HasLegacyUtilityPages && (page == Page.Atlas || page == Page.Records)))
                 ? menuPrefabView.GetComponent<CanvasGroup>()
                 : window.GetComponent<CanvasGroup>();
             if (group == null) yield break;
@@ -531,7 +678,8 @@ namespace LUO.GameFramework
             group.interactable = allowInput;
             group.blocksRaycasts = allowInput;
             bool viewActive = menuPrefabView != null && menuPrefabView.gameObject.activeInHierarchy &&
-                              (page == Page.Main || page == Page.Chapters || page == Page.Settings);
+                              (page == Page.Main || page == Page.Chapters || page == Page.Settings ||
+                               (menuPrefabView.HasLegacyUtilityPages && (page == Page.Atlas || page == Page.Records)));
             if (!allowInput || (!window.gameObject.activeInHierarchy && !viewActive))
             {
                 presentationRoutine = null;
@@ -849,7 +997,8 @@ namespace LUO.GameFramework
                         int index = Array.IndexOf(values, workingSettings.antiAliasing);
                         workingSettings.antiAliasing = values[(index + 1 + values.Length) % values.Length]; Render();
                     });
-                    AddCycleSetting(content, T("刷新率", "Refresh rate"), () => workingSettings.legacyRefreshRate + " Hz", CycleRefreshRate);
+                    AddCycleSetting(content, T("刷新率", "Refresh rate"), () =>
+                        LuoLegacySettingsPanel.RefreshRateNames(workingSettings)[LuoLegacySettingsPanel.RefreshRateIndex(workingSettings)], CycleRefreshRate);
                     AddCycleSetting(content, T("帧率上限", "Frame rate limit"), () => workingSettings.legacyTargetFrameRate < 0 ? T("不限制", "Unlimited") : workingSettings.legacyTargetFrameRate + " FPS", CycleTargetFrameRate);
                     AddToggleSetting(content, T("各向异性过滤", "Anisotropic filtering"), workingSettings.anisotropicFiltering, value => workingSettings.anisotropicFiltering = value);
                     AddCycleSetting(content, T("URP 相机抗锯齿", "URP camera anti-aliasing"), () => LegacyAntiAliasingName(workingSettings.legacyAntiAliasing), () =>
@@ -859,10 +1008,10 @@ namespace LUO.GameFramework
                     });
                     AddCycleSetting(content, T("旧版升频方式", "Legacy upscaling method"), () => LegacyUpscalingName(workingSettings.upsamplingMethod), () =>
                     {
-                        workingSettings.upsamplingMethod = (workingSettings.upsamplingMethod + 1) % 4;
+                        workingSettings.upsamplingMethod = (workingSettings.upsamplingMethod + 1) % 5;
                         Render();
                     });
-                    AddCycleSetting(content, T("动态渲染比例", "Dynamic render scale"), () => workingSettings.screenPercentage + "%", () =>
+                    AddCycleSetting(content, T("渲染比例", "Render scale"), () => workingSettings.screenPercentage + "%", () =>
                     {
                         workingSettings.screenPercentage = workingSettings.screenPercentage >= 100 ? 50 : workingSettings.screenPercentage + 10;
                         Render();
@@ -892,7 +1041,7 @@ namespace LUO.GameFramework
                     AddToggleSetting(content, T("显示计时", "Show timer"), workingSettings.showTimer, value => workingSettings.showTimer = value);
                     AddToggleSetting(content, T("显示移动数据", "Show movement data"), workingSettings.showMovementData, value => workingSettings.showMovementData = value);
                     AddToggleSetting(content, T("操作提示", "Control tips"), workingSettings.showTips, value => workingSettings.showTips = value);
-                    AddSliderSetting(content, T("旧版速度字号", "Legacy speed font size"), workingSettings.speedFontSize, value => workingSettings.speedFontSize = value, 0.1f, 1f);
+                    AddSliderSetting(content, T("速度字号", "Speed font size"), workingSettings.speedFontSize, value => workingSettings.speedFontSize = value, 0.1f, 1f);
                     AddLockedRow(content, T("章节标题与技术页", "Chapter title and technical page"), T("由 LUO 通用 HUD 提供", "Provided by the LUO framework HUD"));
                     break;
                 case SettingsTab.Accessibility:
@@ -1049,8 +1198,19 @@ namespace LUO.GameFramework
             SetAnchors(card.rectTransform, new Vector2(0.24f, 0.25f), new Vector2(0.76f, 0.75f), Vector2.zero, Vector2.zero);
             AddInset(card.rectTransform, 28f);
             MakeText(card.transform, "ConfirmMessage", 24, White, TextAlignmentOptions.Center, new Vector2(0.04f, 0.45f), new Vector2(0.96f, 0.95f)).text = confirmMessage;
-            CreateButton(card.transform, T("取消", "Cancel"), () => { confirmAction = ConfirmAction.None; GoBack(); }, true, 50, 0.08f, 0.08f, 0.43f, 0.28f, cancelSound: true);
+            confirmCountdownText = pendingDisplaySettings != null
+                ? MakeText(card.transform, "ConfirmCountdown", 17, Warm, TextAlignmentOptions.Center, new Vector2(0.04f, 0.31f), new Vector2(0.96f, 0.43f))
+                : null;
+            if (confirmCountdownText != null)
+                confirmCountdownText.text = T($"剩余 {Mathf.CeilToInt(displayConfirmRemaining)} 秒，超时将还原。", $"Reverting in {Mathf.CeilToInt(displayConfirmRemaining)} seconds.");
+            var cancelButton = CreateButton(card.transform, T("取消", "Cancel"), () =>
+            {
+                if (pendingDisplaySettings != null) CloseDisplayConfirmation(false);
+                else { confirmAction = ConfirmAction.None; GoBack(); }
+            }, true, 50, 0.08f, 0.08f, 0.43f, 0.28f, cancelSound: true);
             CreateButton(card.transform, T("确认", "Confirm"), ExecuteConfirm, true, 50, 0.57f, 0.08f, 0.92f, 0.28f, danger: confirmAction == ConfirmAction.DeleteSave || confirmAction == ConfirmAction.Quit);
+            if (cancelButton != null && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(cancelButton.gameObject);
         }
 
         private void RenderError()
@@ -1113,8 +1273,40 @@ namespace LUO.GameFramework
         private void OpenSettings()
         {
             workingSettings = services.Settings.CloneGlobal();
+            DisposeSettingsRebindActions();
+            settingsRebindActions = CreateSettingsRebindActions();
             settingsTab = SettingsTab.Display;
             Push(Page.Settings);
+        }
+
+        private InputActionAsset CreateSettingsRebindActions()
+        {
+            var player = FindFirstObjectByType<PlayerInput>();
+            var source = player != null ? player.actions : services?.Settings?.RebindActions;
+            if (source == null) return null;
+
+            var draft = InputActionAsset.FromJson(source.ToJson());
+            if (draft == null) return null;
+            string overrides = workingSettings?.bindingOverridesJson;
+            if (string.IsNullOrWhiteSpace(overrides)) overrides = source.SaveBindingOverridesAsJson();
+            draft.RemoveAllBindingOverrides();
+            if (!string.IsNullOrWhiteSpace(overrides))
+            {
+                try { draft.LoadBindingOverridesFromJson(overrides); }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("LUO could not initialize the settings binding draft: " + exception.Message);
+                }
+            }
+            return draft;
+        }
+
+        private void DisposeSettingsRebindActions()
+        {
+            if (settingsRebindActions == null) return;
+            settingsRebindActions.Disable();
+            Destroy(settingsRebindActions);
+            settingsRebindActions = null;
         }
 
         private void OpenLevelSettings(LuoLevelDefinition level)
@@ -1133,27 +1325,105 @@ namespace LUO.GameFramework
         {
             if (workingSettings == null) return;
             CancelRebind();
+            menuPrefabView?.CancelLegacyRebinds();
             var rebindActions = GetSettingsRebindActions();
             if (rebindActions != null) workingSettings.bindingOverridesJson = rebindActions.SaveBindingOverridesAsJson();
+            if (HasDisplaySettingsChanged(workingSettings, services.Settings.Global))
+            {
+                if (!services.Settings.PreviewDisplayResolution(workingSettings))
+                {
+                    Notify(T("所选显示模式不可用，其他设置尚未应用。", "The selected display mode is unavailable. No settings were applied."), true);
+                    Render();
+                    return;
+                }
+                pendingDisplaySettings = workingSettings;
+                displayConfirmRemaining = 15f;
+                Confirm(ConfirmAction.DisplayResolution,
+                    T("显示模式已临时切换。确认后保留，取消或超时会自动还原。", "The display mode is previewed. Keep it to save, or cancel and let it revert."),
+                    CommitPendingDisplaySettings);
+                return;
+            }
+            CommitSettingsDraft();
+        }
+
+        private void CommitSettingsDraft()
+        {
             services.CommitSettings(workingSettings);
             workingSettings = services.Settings.CloneGlobal();
             Notify(T("设置已应用并保存。", "Settings applied and saved."), false);
             Render();
         }
 
+        private void CommitPendingDisplaySettings()
+        {
+            if (pendingDisplaySettings == null) return;
+            services.Settings.CommitDisplayResolutionPreview();
+            workingSettings = pendingDisplaySettings;
+            pendingDisplaySettings = null;
+            displayConfirmRemaining = 0f;
+            confirmCountdownText = null;
+            services.CommitSettings(workingSettings);
+            workingSettings = services.Settings.CloneGlobal();
+            Notify(T("显示模式与设置已保存。", "Display mode and settings saved."), false);
+            GoBack();
+        }
+
+        private void CloseDisplayConfirmation(bool timedOut)
+        {
+            if (pendingDisplaySettings == null) return;
+            services?.Settings?.CancelDisplayResolutionPreview();
+            RestoreDisplaySettings(pendingDisplaySettings, services?.Settings?.Global);
+            pendingDisplaySettings = null;
+            displayConfirmRemaining = 0f;
+            confirmCountdownText = null;
+            confirmAction = ConfirmAction.None;
+            customConfirm = null;
+            if (pageStack.Count > 0)
+            {
+                page = pageStack.Pop();
+                Render();
+            }
+            else ShowMainMenu();
+            if (timedOut)
+                Notify(T("确认时间已到，显示模式已还原。其他草稿仍保留。", "Time expired. The display mode was reverted. Other draft changes remain."), true);
+        }
+
+        private static bool HasDisplaySettingsChanged(LuoGlobalSettingsData edited, LuoGlobalSettingsData current)
+        {
+            return edited != null && current != null &&
+                (edited.resolutionWidth != current.resolutionWidth || edited.resolutionHeight != current.resolutionHeight ||
+                 edited.fullscreenMode != current.fullscreenMode || !SameRefreshRate(edited, current));
+        }
+
+        private static bool SameRefreshRate(LuoGlobalSettingsData a, LuoGlobalSettingsData b)
+        {
+            if (a.refreshRateNumerator > 0 && a.refreshRateDenominator > 0 &&
+                b.refreshRateNumerator > 0 && b.refreshRateDenominator > 0)
+                return (long)a.refreshRateNumerator * b.refreshRateDenominator ==
+                       (long)b.refreshRateNumerator * a.refreshRateDenominator;
+            return a.legacyRefreshRate == b.legacyRefreshRate;
+        }
+
+        private static void RestoreDisplaySettings(LuoGlobalSettingsData destination, LuoGlobalSettingsData source)
+        {
+            if (destination == null || source == null) return;
+            destination.resolutionWidth = source.resolutionWidth;
+            destination.resolutionHeight = source.resolutionHeight;
+            destination.fullscreenMode = source.fullscreenMode;
+            destination.legacyRefreshRate = source.legacyRefreshRate;
+            destination.refreshRateNumerator = source.refreshRateNumerator;
+            destination.refreshRateDenominator = source.refreshRateDenominator;
+        }
+
         private void ResetBindings()
         {
-            var player = FindFirstObjectByType<PlayerInput>();
-            var actions = player?.actions ?? services.Settings.RebindActions;
+            var actions = GetSettingsRebindActions();
             if (actions == null)
             {
                 Notify(T("无法加载输入动作资源。", "The input actions asset could not be loaded."), true);
                 return;
             }
             actions.RemoveAllBindingOverrides();
-            if (player?.actions != null && player.actions != actions) player.actions.RemoveAllBindingOverrides();
-            if (services.Settings.RebindActions != null && services.Settings.RebindActions != actions && services.Settings.RebindActions != player?.actions)
-                services.Settings.RebindActions.RemoveAllBindingOverrides();
             workingSettings ??= services.Settings.CloneGlobal();
             workingSettings.bindingOverridesJson = string.Empty;
             Notify(T("按键默认值已暂存，点击应用后保存。", "Default bindings are staged. Apply to save them."), false);
@@ -1162,8 +1432,7 @@ namespace LUO.GameFramework
 
         private void StartRebind(string actionName)
         {
-            var player = FindFirstObjectByType<PlayerInput>();
-            var actions = player?.actions ?? services.Settings.RebindActions;
+            var actions = GetSettingsRebindActions();
             var action = actions != null ? actions.FindAction(actionName, false) : null;
             if (action == null)
             {
@@ -1171,11 +1440,37 @@ namespace LUO.GameFramework
                 return;
             }
             CancelRebind();
+            int bindingIndex = -1;
+            for (int i = 0; i < action.bindings.Count; i++)
+                if (!action.bindings[i].isComposite && !action.bindings[i].isPartOfComposite) { bindingIndex = i; break; }
+            if (bindingIndex < 0)
+            {
+                Notify(T("该操作没有可重绑定的按键。", "This action has no rebindable binding."), true);
+                return;
+            }
+            var previous = action.bindings[bindingIndex];
             Notify(T("按下新的按键；Esc 取消。", "Press a new key; Esc cancels."), false);
             activeRebind = action.PerformInteractiveRebinding()
+                .WithTargetBinding(bindingIndex)
                 .WithCancelingThrough("<Keyboard>/escape")
                 .OnComplete(operation =>
                 {
+                    string conflict = FindBindingConflict(action, bindingIndex, operation.selectedControl);
+                    if (conflict != null)
+                    {
+                        action.RemoveBindingOverride(bindingIndex);
+                        action.ApplyBindingOverride(bindingIndex, new InputBinding
+                        {
+                            overridePath = previous.overridePath,
+                            overrideProcessors = previous.overrideProcessors,
+                            overrideInteractions = previous.overrideInteractions
+                        });
+                        operation.Dispose();
+                        activeRebind = null;
+                        Notify(T("该按键已用于其他操作，已保留原绑定。", "This control is already bound to another action. The previous binding was kept.") + " " + conflict, true);
+                        Render();
+                        return;
+                    }
                     operation.Dispose();
                     activeRebind = null;
                     workingSettings ??= services.Settings.CloneGlobal();
@@ -1187,21 +1482,36 @@ namespace LUO.GameFramework
                 .Start();
         }
 
+        private static string FindBindingConflict(InputAction action, int bindingIndex, InputControl control)
+        {
+            if (action?.actionMap == null || control == null) return null;
+            string path = action.bindings[bindingIndex].effectivePath;
+            foreach (var other in action.actionMap.actions)
+            {
+                if (other == action) continue;
+                foreach (var binding in other.bindings)
+                {
+                    if (binding.isComposite || string.IsNullOrEmpty(binding.effectivePath)) continue;
+                    if (string.Equals(path, binding.effectivePath, StringComparison.OrdinalIgnoreCase) ||
+                        InputControlPath.Matches(binding.effectivePath, control)) return other.name;
+                }
+            }
+            return null;
+        }
+
         private void CancelRebind()
         {
             if (activeRebind == null) return;
             var operation = activeRebind;
             activeRebind = null;
             operation.Cancel();
-            operation.Dispose();
         }
 
         private void RenderRebindRows(RectTransform content)
         {
             string[] actions = { "Forward", "Jump", "Crouch", "PaintHold" };
             string[] names = { T("移动", "Move"), T("跳跃", "Jump"), T("蹲下", "Crouch"), T("涂鸦", "Paint") };
-            var player = FindFirstObjectByType<PlayerInput>();
-            var actionAsset = player?.actions ?? services.Settings.RebindActions;
+            var actionAsset = GetSettingsRebindActions();
             for (int i = 0; i < actions.Length; i++)
             {
                 string actionName = actions[i];
@@ -1343,18 +1653,22 @@ namespace LUO.GameFramework
             var next = resolutions[(current + 1 + resolutions.Length) % resolutions.Length];
             workingSettings.resolutionWidth = next.width;
             workingSettings.resolutionHeight = next.height;
+            var rates = LuoLegacySettingsPanel.RefreshRates(workingSettings);
+            var rate = rates[LuoLegacySettingsPanel.RefreshRateIndex(workingSettings)];
+            workingSettings.refreshRateNumerator = rate.Numerator;
+            workingSettings.refreshRateDenominator = rate.Denominator;
+            workingSettings.legacyRefreshRate = Mathf.RoundToInt((float)rate.Value);
             Render();
         }
 
         private void CycleRefreshRate()
         {
-            int[] rates = (Screen.resolutions ?? Array.Empty<Resolution>())
-                .Where(x => x.width == workingSettings.resolutionWidth && x.height == workingSettings.resolutionHeight)
-                .Select(x => Mathf.RoundToInt((float)x.refreshRateRatio.value))
-                .Where(x => x > 0).Distinct().OrderBy(x => x).ToArray();
-            if (rates.Length == 0) return;
-            int index = Array.IndexOf(rates, workingSettings.legacyRefreshRate);
-            workingSettings.legacyRefreshRate = rates[(index + 1 + rates.Length) % rates.Length];
+            var rates = LuoLegacySettingsPanel.RefreshRates(workingSettings);
+            int index = LuoLegacySettingsPanel.RefreshRateIndex(workingSettings);
+            var rate = rates[(index + 1) % rates.Length];
+            workingSettings.refreshRateNumerator = rate.Numerator;
+            workingSettings.refreshRateDenominator = rate.Denominator;
+            workingSettings.legacyRefreshRate = Mathf.RoundToInt((float)rate.Value);
             Render();
         }
 
@@ -1373,7 +1687,7 @@ namespace LUO.GameFramework
 
         private string LegacyUpscalingName(int value) => value switch
         {
-            0 => "Catmull–Rom", 1 => "CAS", 2 => "TAAU", _ => "EASU (FSR)"
+            0 => "Catmull–Rom", 1 => "CAS", 2 => "TAAU", 3 => "EASU (FSR)", _ => T("DLSS（不支持，保留旧值）", "DLSS (unsupported; retained)")
         };
 
         private string LegacyKeyboardSchemeName(int value) => value switch
@@ -1541,7 +1855,15 @@ namespace LUO.GameFramework
             if (page == Page.Play) { services?.PauseGame(); return; }
             if (page == Page.Pause) { services?.ResumeFromPause(); return; }
             if (page == Page.Main) return;
+            if (page == Page.Atlas && approvedAtlasReading)
+            {
+                if (approvedAtlasHistory.Count > 0) approvedAtlasId = approvedAtlasHistory.Pop();
+                else approvedAtlasReading = false;
+                Render();
+                return;
+            }
             if (page == Page.Settings) CancelSettingsDraft();
+            if (page == Page.Confirm && pendingDisplaySettings != null) { CloseDisplayConfirmation(false); return; }
             if (page == Page.Confirm) { confirmAction = ConfirmAction.None; customConfirm = null; }
             if (pageStack.Count > 0)
             {
@@ -1553,34 +1875,25 @@ namespace LUO.GameFramework
 
         private void ResetSettingsDraftToDefaults()
         {
+            Confirm(ConfirmAction.ResetSettings,
+                T("恢复全部设置为默认值？更改只会暂存，点击“应用”后才会保存。", "Restore all settings to their defaults? Changes stay in the draft until you click Apply."),
+                ApplyDefaultSettingsToDraft);
+        }
+
+        private void ApplyDefaultSettingsToDraft()
+        {
             workingSettings = LuoGlobalSettingsData.Defaults();
             workingSettings.bindingOverridesJson = string.Empty;
-            var player = FindFirstObjectByType<PlayerInput>();
-            player?.actions?.RemoveAllBindingOverrides();
-            services?.Settings?.RebindActions?.RemoveAllBindingOverrides();
-            Render();
+            GetSettingsRebindActions()?.RemoveAllBindingOverrides();
+            GoBack();
         }
 
         private void CancelSettingsDraft()
         {
             CancelRebind();
-            string savedBindings = services?.Settings?.Global?.bindingOverridesJson ?? string.Empty;
-            var player = FindFirstObjectByType<PlayerInput>();
-            RestoreBindingOverrides(player?.actions, savedBindings);
-            if (services?.Settings?.RebindActions != player?.actions)
-                RestoreBindingOverrides(services?.Settings?.RebindActions, savedBindings);
+            menuPrefabView?.CancelLegacyRebinds();
+            DisposeSettingsRebindActions();
             workingSettings = null;
-        }
-
-        private static void RestoreBindingOverrides(InputActionAsset actions, string json)
-        {
-            if (actions == null) return;
-            actions.RemoveAllBindingOverrides();
-            if (!string.IsNullOrWhiteSpace(json))
-            {
-                try { actions.LoadBindingOverridesFromJson(json); }
-                catch (Exception exception) { Debug.LogWarning("LUO could not restore staged input bindings: " + exception.Message); }
-            }
         }
 
         private void Confirm(ConfirmAction action, string message = null, Action onConfirm = null)
@@ -1590,7 +1903,8 @@ namespace LUO.GameFramework
             confirmMessage = message ?? action switch
             {
                 ConfirmAction.Quit => T("退出游戏？未保存的设置将不会应用。", "Quit the game? Unapplied settings will be discarded."),
-                ConfirmAction.DeleteSave => T("删除本地进度与备份？此操作无法撤销。", "Delete local progress and its backup? This cannot be undone."),
+                ConfirmAction.DeleteSave => T("将删除关卡进度、检查点、关卡收藏、图鉴阅读状态与词条收藏及其备份。此操作无法撤销。", "Delete level progress, checkpoints, level favorites, atlas read states, entry favorites, and their backups? This cannot be undone."),
+                ConfirmAction.ResetSettings => T("设置草稿将恢复默认值。PlayerPrefs 与实际设置仍要点击“应用”后才会更新。", "The settings draft will be reset. PlayerPrefs and active settings are unchanged until you click Apply."),
                 ConfirmAction.ReturnMenu => T("确定执行此操作？", "Continue with this action?"),
                 _ => T("确认操作？", "Confirm this action?")
             };
@@ -1607,8 +1921,10 @@ namespace LUO.GameFramework
             }
             if (action == ConfirmAction.DeleteSave)
             {
-                if (services.Progress.DeleteAll()) Notify(T("本地进度已删除。", "Local progress deleted."), false);
-                else Notify(services.Progress.LastError, true);
+                if (!services.Progress.DeleteAll()) Notify(services.Progress.LastError, true);
+                else if (services.AtlasEntryState != null && !services.AtlasEntryState.DeleteAll())
+                    Notify(T("关卡进度已删除，但图鉴记录删除失败：", "Level progress was deleted, but atlas state could not be removed: ") + services.AtlasEntryState.LastError, true);
+                else Notify(T("本地进度与图鉴记录已删除。", "Local progress and atlas state were deleted."), false);
                 ShowMainMenu();
             }
             else if (action == ConfirmAction.Quit)

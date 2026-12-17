@@ -34,9 +34,10 @@
 - `Bootstrap.unity` 创建 `LuoGameServices`。该服务和由它创建的 UI/EventSystem 进入 `DontDestroyOnLoad`；内容切换完成后，框架把 Bootstrap 锚点场景再次以 additive 方式载入，保持当前内容场景为 Active Scene。
 - `LuoGameServices` 使用 Gameplay Ingredients `LevelStreamingManager` 读取真实加载进度。`Replace` 调用的 `sceneToActivate` 必须和待加载完整资产路径相同；目标场景成为活动场景后才读取/写入该图的 `GokzProfile`。
 - `MainMenu.unity` 是数据驱动菜单入口。`Test_A/B/C.unity` 都实例化现有 `Assets/Ridah/RidahPlayer/Prefabs/Player.prefab`，包含安全地面、出生点、关卡 ID 与完成触发器；A 另外有存档检查点并临时强制抗锯齿。Unity Editor 静态结构审计看到的三个 `GokzRuntime.mode` 都是序列化值 `1 = SimpleKz`，没有覆盖运动规则。
+- `LuoGameUI` 在常驻 UI 下实例化 `Resources/Menu/LuoMenuShell.prefab`；`UI/Menu/Scripts/LuoMenuPrefabView.cs` 绑定旧版布局与分类/章节/横向关卡数据，`UI/Menu/Prefabs/LegacyUtilityPages.prefab` 提供图鉴和记录页。设置由旧 Options 分页视觉与 `LuoLegacySettingsPanel.cs` 适配现有设置草稿。`MenuBackground.unity` 用本地光照贴图和 `LuoMenuLocalLightmapOverride` 保留旧彩色玻璃外观；当前菜单运行依赖闭包已核对为 `Assets/Ridah/` 内资源。可编辑层级与验证边界见 `Docs~/MENU_INTEGRATION_CHECKLIST.md`。
 - 用 `Tools/BuildLuoFrameworkAssets.cs` 经 Unity CLI 重建生成资源或运行 Editor 结构审计。脚本保存并恢复 Editor 原场景集合；当前 Editor 打开的 `FirstRoom.unity` 保持加载、活动且未修改。
 
-上述目录/场景数据已由 Unity Editor 结构审计核对；场景往返、鼠标焦点、GOKZ profile 读写和进度恢复还没有进入 Play Mode 验证。
+上述目录/场景数据已由 Unity Editor 结构审计核对。2026-12-15 通过当前连接的 Unity CLI 实测菜单入口、A/B/C 加载、暂停、结算与返回；2026-12-16 验证了本地背景贴图覆盖和菜单依赖闭包。范围和截图记录见 [菜单整合清单](../Assets/Ridah/GameFramework/Docs~/MENU_INTEGRATION_CHECKLIST.md)。这不等于 GOKZ Profile 全字段读写、所有输入设备、超宽屏或干净检出均已验证。
 
 ## Git 与跨电脑边界
 

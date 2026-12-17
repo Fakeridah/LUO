@@ -51,6 +51,7 @@ namespace LUO.GameFramework
         public static LuoGameServices Instance { get; private set; }
 
         [SerializeField] private LuoGameCatalog catalog;
+        [SerializeField] private LuoAtlasCatalog atlasCatalog;
         [SerializeField] private bool bootstrapOnStart;
         [SerializeField] private string firstMenuScene = "Assets/Ridah/GameFramework/Scenes/MainMenu.unity";
         private LuoGameUI ui;
@@ -81,6 +82,8 @@ namespace LUO.GameFramework
         private LuoLevelSessionOptions sessionOptions = new LuoLevelSessionOptions();
 
         public LuoGameCatalog Catalog => catalog;
+        public LuoAtlasCatalog AtlasCatalog => atlasCatalog;
+        public LuoAtlasEntryStateStore AtlasEntryState { get; private set; }
         public LuoProgressStore Progress { get; private set; }
         public LuoSettingsService Settings { get; private set; }
         public LuoGameState State { get; private set; } = LuoGameState.Bootstrapping;
@@ -105,11 +108,20 @@ namespace LUO.GameFramework
             Instance = this;
             DontDestroyOnLoad(gameObject);
             catalog ??= Resources.Load<LuoGameCatalog>("LuoGameCatalog");
+            atlasCatalog ??= Resources.Load<LuoAtlasCatalog>("LuoAtlasCatalog");
             Progress = new LuoProgressStore();
             Progress.Load();
+            AtlasEntryState = new LuoAtlasEntryStateStore();
+            AtlasEntryState.Load();
             Settings = new LuoSettingsService();
             Settings.Load();
             if (catalog != null) Progress.ImportLegacyUnlockedLevels(catalog);
+            if (atlasCatalog != null)
+            {
+                foreach (string error in atlasCatalog.ValidateCatalog().Concat(atlasCatalog.ValidateReferences(catalog)))
+                    Debug.LogError("LUO atlas catalog validation failed: " + error, atlasCatalog);
+            }
+            if (!string.IsNullOrWhiteSpace(AtlasEntryState.LastError)) Debug.LogWarning(AtlasEntryState.LastError);
             ui = GetComponent<LuoGameUI>() ?? gameObject.AddComponent<LuoGameUI>();
             if (Manager.TryGet<LevelStreamingManager>(out var streaming))
                 ui.ConfigureStreamingManager(streaming);
@@ -123,6 +135,7 @@ namespace LUO.GameFramework
                 Progress.SetLastLevel(string.Empty);
                 ui.Notify("上次游玩的关卡已从目录移除，继续游戏已回退到章节目录。", true);
             }
+            SceneManager.sceneLoaded += HandleSceneLoaded;
         }
 
         private void Start()
@@ -136,9 +149,12 @@ namespace LUO.GameFramework
         private void OnDestroy()
         {
             if (Instance != this) return;
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
             SceneManager.sceneUnloaded -= HandleSceneUnloaded;
             ConsoleUtility.Console.onConsoleToggle -= HandleConsoleToggle;
             UnsubscribeRuntime();
+            LuoRuntimeGraphicsOverrides.Restore();
+            LuoRuntimeRenderSettings.Restore();
             Instance = null;
         }
 
@@ -787,9 +803,22 @@ namespace LUO.GameFramework
 
         private void EnsureEventSystem()
         {
-            if (EventSystem.current != null)
+            var systems = Resources.FindObjectsOfTypeAll<EventSystem>()
+                .Where(x => x != null && x.gameObject.scene.IsValid() && x.gameObject.scene.isLoaded)
+                .ToArray();
+            var primary = EventSystem.current;
+            if (primary == null)
+                primary = systems.FirstOrDefault(x => x.isActiveAndEnabled);
+
+            if (primary != null)
             {
-                var eventRoot = EventSystem.current.gameObject;
+                foreach (var duplicate in systems)
+                {
+                    if (duplicate != primary && duplicate.isActiveAndEnabled)
+                        duplicate.enabled = false;
+                }
+
+                var eventRoot = primary.gameObject;
                 if (eventRoot.transform.parent != null) eventRoot.transform.SetParent(null, true);
                 DontDestroyOnLoad(eventRoot);
                 return;
@@ -797,6 +826,8 @@ namespace LUO.GameFramework
             var root = new GameObject("LUO UI EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             DontDestroyOnLoad(root);
         }
+
+        private void HandleSceneLoaded(Scene scene, LoadSceneMode mode) => EnsureEventSystem();
 
         private void HandleSceneUnloaded(Scene scene)
         {

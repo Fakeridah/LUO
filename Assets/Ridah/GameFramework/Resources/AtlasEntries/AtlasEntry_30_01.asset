@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c4846463aa44f64696d3c5fc488bfb9, type: 3}
+  m_Name: AtlasEntry_30_01
+  m_EditorClassIdentifier: Assembly-CSharp::LUO.GameFramework.LuoAtlasEntry
+  entryId: atlas.topic.30.01
+  indexNumber: 30.01
+  categoryId: render.sampling
+  sortOrder: 3001
+  nameZh: "\u591A\u91CD\u91C7\u6837\u6297\u952F\u9F7F"
+  nameEn: Multisample Anti-Aliasing
+  abbreviation: MSAA
+  searchAliases:
+  - multisampling
+  - antialiasing
+  - MSAA 2x
+  - MSAA 4x
+  - MSAA 8x
+  - "30.01 \u591A\u91CD\u91C7\u6837\u6297\u952F\u9F7F"
+  summaryZh: "\u591A\u91CD\u91C7\u6837\u5728\u50CF\u7D20\u5185\u4FDD\u5B58\u591A\u4E2A\u8986\u76D6\u4E0E\u6DF1\u5EA6\u6837\u672C\uFF0C\u6539\u5584\u51E0\u4F55\u8FB9\u7F18\u7684\u8986\u76D6\u8868\u73B0\u3002"
+  summaryEn: Multisampling stores multiple coverage and depth samples per pixel to improve geometric edge coverage.
+  principleZh: "\u5149\u6805\u5316\u9636\u6BB5\u4E3A\u6BCF\u4E2A\u50CF\u7D20\u4F4D\u7F6E\u4EA7\u751F\u591A\u4E2A\u91C7\u6837\u8986\u76D6\u7ED3\u679C\uFF0C\u989C\u8272\u8BA1\u7B97\u548C\u89E3\u6790\u65B9\u5F0F\u7531\u6E32\u67D3\u8DEF\u5F84\u51B3\u5B9A\u3002\u5B83\u4E0E FXAA\u3001SMAA\u3001TAA \u7B49\u76F8\u673A\u6297\u952F\u9F7F\u5C5E\u4E8E\u4E0D\u540C\u8DEF\u5F84\uFF0C\u4E0D\u80FD\u4E92\u76F8\u5192\u540D\u66FF\u4EE3\u3002\u76EE\u6807\u6E32\u67D3\u7EB9\u7406\u548C URP Renderer \u5FC5\u987B\u652F\u6301\u6240\u9009\u91C7\u6837\u6570\uFF0C\u8FD0\u884C\u65F6\u5E94\u6838\u5BF9\u5B9E\u9645\u7BA1\u7EBF\u503C\u3002"
+  principleEn: Rasterization evaluates coverage at multiple sample positions per pixel. Shading and resolve behavior depend on the rendering path. MSAA uses a different path from camera anti-aliasing methods such as FXAA, SMAA, and TAA. The render target and URP renderer must support the requested sample count, which should be checked at runtime.
+  keyParametersZh: "\u91C7\u6837\u6570\uFF1A\u5173\u95ED\u30012\xD7\u30014\xD7\u30018\xD7\uFF1B\u5B9E\u9645\u652F\u6301\u80FD\u529B\u53D7\u5E73\u53F0\u3001Renderer\u3001\u76EE\u6807\u7EB9\u7406\u548C\u6750\u8D28\u5F71\u54CD\u3002"
+  keyParametersEn: 'Sample count: off, 2x, 4x, or 8x. Actual support depends on platform, renderer, target texture, and materials.'
+  referencesZh: "RENDER_TOPICS.md 30.01 \u91C7\u6837\u7406\u8BBA\uFF1B11.14 \u91C7\u6837\u4F4D\u7F6E\uFF1B12.01 \u6DF1\u5EA6\u7F13\u51B2\u3002"
+  referencesEn: RENDER_TOPICS.md 30.01 Sampling Theory; 11.14 Sample Positions; 12.01 Depth Buffer.
+  illustration: {fileID: 0}
+  relatedTerms:
+  - "\u91C7\u6837\u4F4D\u7F6E"
+  - "\u8986\u76D6\u63A9\u7801"
+  - "\u89E3\u6790"
+  - "\u76F8\u673A\u6297\u952F\u9F7F"
+  relatedLevelIds:
+  - render.sampling.visualization-placeholder
+  relatedEntryIds:
+  - atlas.topic.12.01
+  prerequisiteLevelIds: []
+  visible: 1

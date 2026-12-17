@@ -5,12 +5,117 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using GameplayIngredients;
 using GameOptionsUtility;
 using RidahFPS.Controllers;
 
 namespace LUO.GameFramework
 {
+    /// <summary>
+    /// Applies rendering settings to the active URP asset in memory. The original
+    /// values are restored on exit without replacing the active pipeline asset.
+    /// </summary>
+    internal static class LuoRuntimeRenderSettings
+    {
+        private sealed class PipelineValues
+        {
+            public float renderScale;
+            public UpscalingFilterSelection upscalingFilter;
+            public int msaaSamples;
+        }
+
+        private static readonly Dictionary<UniversalRenderPipelineAsset, PipelineValues> originals =
+            new Dictionary<UniversalRenderPipelineAsset, PipelineValues>();
+
+        private static UniversalRenderPipelineAsset ActivePipeline()
+        {
+            var qualityPipeline = QualitySettings.renderPipeline;
+            return (qualityPipeline != null ? qualityPipeline : GraphicsSettings.defaultRenderPipeline)
+                as UniversalRenderPipelineAsset;
+        }
+
+        public static bool Apply(int screenPercentage, int legacyUpscalingMethod, int msaaSamples)
+        {
+            var pipeline = ActivePipeline();
+            if (pipeline == null) return false;
+
+            if (!originals.ContainsKey(pipeline))
+            {
+                originals.Add(pipeline, new PipelineValues
+                {
+                    renderScale = pipeline.renderScale,
+                    upscalingFilter = pipeline.upscalingFilter,
+                    msaaSamples = pipeline.msaaSampleCount
+                });
+            }
+
+            float scale = Mathf.Clamp(screenPercentage, 50, 100) / 100f;
+            var filter = ResolveFilter(legacyUpscalingMethod);
+            int samples = NormalizeMsaaSamples(msaaSamples);
+            if (!Mathf.Approximately(pipeline.renderScale, scale)) pipeline.renderScale = scale;
+            if (pipeline.upscalingFilter != filter) pipeline.upscalingFilter = filter;
+            if (pipeline.msaaSampleCount != samples) pipeline.msaaSampleCount = samples;
+            return true;
+        }
+
+        public static int GetOriginalMsaaSamples()
+        {
+            var pipeline = ActivePipeline();
+            if (pipeline == null) return Mathf.Max(0, QualitySettings.antiAliasing);
+            return originals.TryGetValue(pipeline, out var values) ? values.msaaSamples : pipeline.msaaSampleCount;
+        }
+
+        public static void Restore()
+        {
+            foreach (var pair in originals)
+            {
+                var pipeline = pair.Key;
+                if (pipeline == null) continue;
+                var values = pair.Value;
+                if (!Mathf.Approximately(pipeline.renderScale, values.renderScale)) pipeline.renderScale = values.renderScale;
+                if (pipeline.upscalingFilter != values.upscalingFilter) pipeline.upscalingFilter = values.upscalingFilter;
+                if (pipeline.msaaSampleCount != values.msaaSamples) pipeline.msaaSampleCount = values.msaaSamples;
+            }
+            originals.Clear();
+        }
+
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+        private static void RegisterEditorCleanup()
+        {
+            UnityEditor.EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            UnityEditor.EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= Restore;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += Restore;
+        }
+
+        private static void OnPlayModeStateChanged(UnityEditor.PlayModeStateChange state)
+        {
+            if (state == UnityEditor.PlayModeStateChange.ExitingPlayMode) Restore();
+        }
+#endif
+
+        private static int NormalizeMsaaSamples(int samples)
+        {
+            if (samples >= 6) return 8;
+            if (samples >= 3) return 4;
+            if (samples >= 2) return 2;
+            return 1;
+        }
+
+        private static UpscalingFilterSelection ResolveFilter(int legacyMethod)
+        {
+            switch (legacyMethod)
+            {
+                case 1: return UpscalingFilterSelection.FSR;
+                case 2: return UpscalingFilterSelection.STP;
+                case 3: return UpscalingFilterSelection.FSR;
+                default: return UpscalingFilterSelection.Auto;
+            }
+        }
+    }
     public enum LuoProgressStatus { InProgress, Completed }
 
     [Serializable]
@@ -48,6 +153,7 @@ namespace LUO.GameFramework
         public string CurrentCheckpointId => data.currentCheckpointId;
         public IReadOnlyList<string> Favorites => data.favorites;
         public IReadOnlyList<string> Recent => data.recent;
+        public IReadOnlyList<LuoLevelProgress> AllLevels => data.levels;
 
         public LuoProgressStore(string path = null)
         {
@@ -297,12 +403,20 @@ namespace LUO.GameFramework
         public bool highContrast;
         public bool english;
         public string bindingOverridesJson;
+        public bool overrideShadowQuality;
+        public int shadowQuality = 2;
+        public bool overrideAmbientOcclusion;
+        public bool ambientOcclusion;
+        public bool overrideBloom;
+        public bool bloom;
 
         // Values retained from the legacy Options panel. Fields shared by both menus
         // (quality, resolution, VSync, volumes, sensitivity and speed visibility)
         // continue to use the framework fields above.
         public int legacyTargetFrameRate = -1;
         public int legacyRefreshRate = 60;
+        public int refreshRateNumerator;
+        public int refreshRateDenominator;
         public bool anisotropicFiltering = true;
         [Range(0f, 1f)] public float speedFontSize = 0.5f;
         public bool autoBhop = true;
@@ -314,7 +428,8 @@ namespace LUO.GameFramework
 
         public static LuoGlobalSettingsData Defaults()
         {
-            int refreshRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            var refreshRateRatio = Screen.currentResolution.refreshRateRatio;
+            int refreshRate = Mathf.RoundToInt((float)refreshRateRatio.value);
             return new LuoGlobalSettingsData
             {
                 qualityLevel = QualitySettings.GetQualityLevel(),
@@ -322,12 +437,20 @@ namespace LUO.GameFramework
                 resolutionHeight = Screen.height,
                 fullscreenMode = (int)Screen.fullScreenMode,
                 vSync = QualitySettings.vSyncCount > 0,
-                antiAliasing = Mathf.Max(0, QualitySettings.antiAliasing),
+                antiAliasing = GetCurrentMsaaSamples(),
                 sensitivity = 0.3f,
                 musicVolume = 1f,
                 effectsVolume = 1f,
-                legacyRefreshRate = Mathf.Max(1, refreshRate)
+                legacyRefreshRate = Mathf.Max(1, refreshRate),
+                refreshRateNumerator = (int)refreshRateRatio.numerator,
+                refreshRateDenominator = (int)refreshRateRatio.denominator
             };
+        }
+
+        private static int GetCurrentMsaaSamples()
+        {
+            int samples = LuoRuntimeRenderSettings.GetOriginalMsaaSamples();
+            return samples <= 1 ? 0 : samples;
         }
     }
 
@@ -340,6 +463,11 @@ namespace LUO.GameFramework
         public LuoGlobalSettingsData Global { get; private set; }
         public InputActionAsset RebindActions { get; private set; }
         private LuoLevelDefinition currentOverride;
+        private bool hasDisplayPreview;
+        private int previewWidth;
+        private int previewHeight;
+        private RefreshRate previewRefreshRate;
+        private FullScreenMode previewFullscreenMode;
 
         public void Load()
         {
@@ -370,6 +498,7 @@ namespace LUO.GameFramework
                 catch (Exception exception) { Debug.LogWarning("LUO settings were invalid; defaults are active. " + exception.Message); }
             }
             if (!loadedCurrentSettings && string.IsNullOrWhiteSpace(Global.bindingOverridesJson)) ImportLegacyPreferences(Global);
+            EnsureRefreshRateChoice(Global);
             Global.schemaVersion = CurrentSchemaVersion;
             ApplyBindings(RebindActions);
             ApplyGlobalValues();
@@ -391,10 +520,12 @@ namespace LUO.GameFramework
             if (edited == null) return;
             Global = edited;
             Global.schemaVersion = CurrentSchemaVersion;
+            EnsureRefreshRateChoice(Global);
             Global.sensitivity = Mathf.Clamp(Global.sensitivity, 0.01f, 2f);
             Global.masterVolume = Mathf.Clamp01(Global.masterVolume);
             Global.musicVolume = Mathf.Clamp01(Global.musicVolume);
             Global.effectsVolume = Mathf.Clamp01(Global.effectsVolume);
+            Global.antiAliasing = NormalizeMsaaSamples(Global.antiAliasing);
             Global.legacyTargetFrameRate = Mathf.Clamp(Global.legacyTargetFrameRate, -1, 1000);
             Global.legacyRefreshRate = Mathf.Clamp(Global.legacyRefreshRate, 1, 1000);
             Global.speedFontSize = Mathf.Clamp(Global.speedFontSize, 0.1f, 1f);
@@ -402,6 +533,7 @@ namespace LUO.GameFramework
             Global.upsamplingMethod = Mathf.Clamp(Global.upsamplingMethod, 0, 4);
             Global.screenPercentage = Mathf.Clamp(Global.screenPercentage, 50, 100);
             Global.legacyAntiAliasing = Mathf.Clamp(Global.legacyAntiAliasing, 0, 3);
+            Global.shadowQuality = Mathf.Clamp(Global.shadowQuality, 0, 2);
             PlayerPrefs.SetString(StorageKey, JsonUtility.ToJson(Global));
             PlayerPrefs.SetFloat(GraphicOption.Preferences.sensitivity, Global.sensitivity);
             PlayerPrefs.SetFloat(GraphicOption.Preferences.bgmVolume, Global.musicVolume);
@@ -425,6 +557,115 @@ namespace LUO.GameFramework
             ApplyPlayerHud();
         }
 
+        public bool PreviewDisplayResolution(LuoGlobalSettingsData edited)
+        {
+            if (edited == null) return false;
+            CancelDisplayResolutionPreview();
+
+            int width = Mathf.Max(1, edited.resolutionWidth);
+            int height = Mathf.Max(1, edited.resolutionHeight);
+            EnsureRefreshRateChoice(edited);
+            RefreshRate refreshRate = GetRefreshRate(edited);
+            var fullscreenMode = (FullScreenMode)Mathf.Clamp(edited.fullscreenMode, 0, 3);
+            if (!IsSupportedDisplayMode(width, height, refreshRate, fullscreenMode)) return false;
+
+            previewWidth = Screen.width;
+            previewHeight = Screen.height;
+            previewFullscreenMode = Screen.fullScreenMode;
+            previewRefreshRate = Screen.currentResolution.refreshRateRatio;
+            hasDisplayPreview = true;
+            try
+            {
+                Screen.SetResolution(width, height, fullscreenMode, refreshRate);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                hasDisplayPreview = false;
+                Debug.LogWarning("LUO could not preview the requested display mode. " + exception.Message);
+                return false;
+            }
+        }
+
+        public void CommitDisplayResolutionPreview()
+        {
+            hasDisplayPreview = false;
+        }
+
+        public void CancelDisplayResolutionPreview()
+        {
+            if (!hasDisplayPreview) return;
+            hasDisplayPreview = false;
+            try
+            {
+                Screen.SetResolution(previewWidth, previewHeight, previewFullscreenMode, previewRefreshRate);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("LUO could not restore the previous display mode after preview. " + exception.Message);
+            }
+        }
+
+        private static bool IsSupportedDisplayMode(int width, int height, RefreshRate refreshRate, FullScreenMode fullscreenMode)
+        {
+            if (fullscreenMode == FullScreenMode.Windowed) return true;
+            var supported = LuoDisplayModes.Get();
+            if (supported.Length == 0) return true;
+            return supported.Any(mode => mode.Width == width && mode.Height == height &&
+                Math.Abs(mode.Hertz - refreshRate.value) < 0.01d);
+        }
+
+        private static RefreshRate GetRefreshRate(LuoGlobalSettingsData settings)
+        {
+            if (settings != null && settings.refreshRateNumerator > 0 && settings.refreshRateDenominator > 0)
+            {
+                return new RefreshRate
+                {
+                    numerator = (uint)settings.refreshRateNumerator,
+                    denominator = (uint)settings.refreshRateDenominator
+                };
+            }
+
+            return new RefreshRate
+            {
+                numerator = (uint)Mathf.Clamp(settings != null ? settings.legacyRefreshRate : 60, 1, 1000),
+                denominator = 1
+            };
+        }
+
+        private static void EnsureRefreshRateChoice(LuoGlobalSettingsData settings)
+        {
+            if (settings == null) return;
+            if (settings.refreshRateNumerator > 0 && settings.refreshRateDenominator > 0)
+            {
+                settings.legacyRefreshRate = Mathf.Clamp(
+                    Mathf.RoundToInt(settings.refreshRateNumerator / (float)settings.refreshRateDenominator), 1, 1000);
+                return;
+            }
+
+            var supported = LuoDisplayModes.Get()
+                .Where(mode => mode.Width == settings.resolutionWidth && mode.Height == settings.resolutionHeight)
+                .OrderBy(mode => Math.Abs(mode.Hertz - settings.legacyRefreshRate))
+                .FirstOrDefault();
+            if (supported.Width > 0)
+            {
+                settings.refreshRateNumerator = supported.Numerator;
+                settings.refreshRateDenominator = supported.Denominator;
+                return;
+            }
+
+            var current = Screen.currentResolution.refreshRateRatio;
+            if (current.numerator > 0 && current.denominator > 0)
+            {
+                settings.refreshRateNumerator = (int)current.numerator;
+                settings.refreshRateDenominator = (int)current.denominator;
+                return;
+            }
+
+            settings.refreshRateNumerator = Mathf.Clamp(settings.legacyRefreshRate, 1, 1000);
+            settings.refreshRateDenominator = 1;
+        }
+
         public void ResetToDefaults()
         {
             Global = LuoGlobalSettingsData.Defaults();
@@ -435,8 +676,6 @@ namespace LUO.GameFramework
         {
             currentOverride = level;
             ApplyGlobalValues();
-            if (currentOverride != null && currentOverride.forceAntiAliasing)
-                QualitySettings.antiAliasing = Mathf.Clamp(currentOverride.forcedAntiAliasing, 0, 8);
             ApplyPlayerHud();
         }
 
@@ -507,11 +746,20 @@ namespace LUO.GameFramework
         private void ApplyGlobalValues()
         {
             if (Global == null) return;
-            if (Global.qualityLevel >= 0 && Global.qualityLevel < QualitySettings.names.Length)
+            EnsureRefreshRateChoice(Global);
+            if (Global.qualityLevel >= 0 && Global.qualityLevel < QualitySettings.names.Length &&
+                QualitySettings.GetQualityLevel() != Global.qualityLevel)
+            {
+                LuoRuntimeGraphicsOverrides.BeforeQualityChange();
                 QualitySettings.SetQualityLevel(Global.qualityLevel, true);
+            }
             QualitySettings.vSyncCount = Global.vSync ? 1 : 0;
             QualitySettings.anisotropicFiltering = Global.anisotropicFiltering ? AnisotropicFiltering.Enable : AnisotropicFiltering.Disable;
-            if (!IsOverridden("antiAliasing")) QualitySettings.antiAliasing = Mathf.Clamp(Global.antiAliasing, 0, 8);
+            int effectiveMsaa = NormalizeMsaaSamples(
+                currentOverride != null && currentOverride.forceAntiAliasing
+                    ? currentOverride.forcedAntiAliasing
+                    : Global.antiAliasing);
+            QualitySettings.antiAliasing = effectiveMsaa == 1 ? 0 : effectiveMsaa;
             AudioListener.volume = Mathf.Clamp01(Global.masterVolume);
             PlayerPrefs.SetFloat(GraphicOption.Preferences.sensitivity, Global.sensitivity);
             PlayerPrefs.SetFloat(GraphicOption.Preferences.bgmVolume, Global.musicVolume);
@@ -519,16 +767,28 @@ namespace LUO.GameFramework
             PlayerPrefs.SetFloat(GraphicOption.Preferences.gameVolume, Global.masterVolume);
             PlayerPrefs.SetInt(GraphicOption.Preferences.displaySpeed, Global.showSpeed ? 1 : 0);
             var fullscreenMode = (FullScreenMode)Mathf.Clamp(Global.fullscreenMode, 0, 3);
-            int currentRefreshRate = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+            var requestedRefreshRate = GetRefreshRate(Global);
+            var currentRefreshRate = Screen.currentResolution.refreshRateRatio;
             if (Global.resolutionWidth > 0 && Global.resolutionHeight > 0 &&
-                (Screen.width != Global.resolutionWidth || Screen.height != Global.resolutionHeight || Screen.fullScreenMode != fullscreenMode || currentRefreshRate != Global.legacyRefreshRate))
-                Screen.SetResolution(Global.resolutionWidth, Global.resolutionHeight, fullscreenMode, Global.legacyRefreshRate);
+                (Screen.width != Global.resolutionWidth || Screen.height != Global.resolutionHeight || Screen.fullScreenMode != fullscreenMode ||
+                 Math.Abs(currentRefreshRate.value - requestedRefreshRate.value) >= 0.01d))
+                Screen.SetResolution(Global.resolutionWidth, Global.resolutionHeight, fullscreenMode, requestedRefreshRate);
             Application.targetFrameRate = Global.legacyTargetFrameRate;
             PlayerPrefs.SetInt(GameOptionsUtility.URP.URPCameraOption.Preferences.antialiasing, Global.legacyAntiAliasing);
             GameOptionsUtility.AA.AudioOption option = GameOption.Get<GameOptionsUtility.AA.AudioOption>();
             option?.Apply();
-            GameOption.Get<SpaceshipOptions>()?.Apply();
+            var spaceshipOptions = GameOption.Get<SpaceshipOptions>();
+            if (spaceshipOptions != null)
+            {
+                spaceshipOptions.screenPercentage = Global.screenPercentage;
+                spaceshipOptions.upsamplingMethod = (SpaceshipOptions.UpsamplingMethod)Mathf.Clamp(Global.upsamplingMethod, 0, 4);
+                spaceshipOptions.fpsKeyboardScheme = (SpaceshipOptions.FPSKeyboardScheme)Mathf.Clamp(Global.fpsKeyboardScheme, 0, 2);
+                spaceshipOptions.ApplyKeyboardScheme();
+            }
+            GameOptionsUtility.URP.URPCameraOption.SetMSAAEnabled(effectiveMsaa > 1);
             GameOption.Get<GameOptionsUtility.URP.URPCameraOption>()?.Apply();
+            LuoRuntimeGraphicsOverrides.Apply(Global);
+            LuoRuntimeRenderSettings.Apply(Global.screenPercentage, Global.upsamplingMethod, effectiveMsaa);
             if (Manager.TryGet<SubtitleManager>(out var subtitleManager))
             {
                 subtitleManager.SubtitlesEnabled = Global.showSubtitles;
@@ -560,6 +820,14 @@ namespace LUO.GameFramework
             settings.upsamplingMethod = PlayerPrefs.GetInt(SpaceshipOptions.Preferences.upsamplingMethod, PlayerPrefs.HasKey(SpaceshipOptions.Preferences.upsamplingMethod) ? settings.upsamplingMethod : 3);
             settings.screenPercentage = PlayerPrefs.GetInt(SpaceshipOptions.Preferences.screenPercentage, settings.screenPercentage <= 0 ? 100 : settings.screenPercentage);
             settings.legacyAntiAliasing = PlayerPrefs.GetInt(GameOptionsUtility.URP.URPCameraOption.Preferences.antialiasing, 3);
+        }
+
+        private static int NormalizeMsaaSamples(int samples)
+        {
+            if (samples <= 0) return 0;
+            if (samples >= 6) return 8;
+            if (samples >= 3) return 4;
+            return 2;
         }
 
         private static void LoadLegacyOnlyFields(LuoGlobalSettingsData settings)

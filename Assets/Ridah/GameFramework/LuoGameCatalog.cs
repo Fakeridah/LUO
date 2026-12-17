@@ -50,6 +50,10 @@ namespace LUO.GameFramework
     {
         [Tooltip("Scene asset path, e.g. Assets/Ridah/GameFramework/Scenes/Test_A.unity")]
         public string scenePath;
+#if UNITY_EDITOR
+        [Tooltip("Assign an existing scene for a render catalog level. Clearing it makes the level unavailable.")]
+        public SceneAsset sceneAsset;
+#endif
         public string[] searchAliases = Array.Empty<string>();
         public GameObject playerPrefab;
         public string startPointId = "start";
@@ -124,6 +128,8 @@ namespace LUO.GameFramework
         {
             reason = string.Empty;
             if (entry == null) { reason = english ? "Missing catalog entry." : "目录条目不存在。"; return false; }
+            if (entry is LuoLevelDefinition level && string.IsNullOrWhiteSpace(level.scenePath))
+            { reason = english ? "Map not assigned." : "地图未配置。"; return false; }
             if (entry.status == LuoContentStatus.Unpublished)
             { reason = english ? "Not published yet." : "尚未发布。"; return false; }
             if (entry.status == LuoContentStatus.Development)
@@ -138,6 +144,10 @@ namespace LUO.GameFramework
             }
             return true;
         }
+
+#if UNITY_EDITOR
+        private void OnValidate() => LuoGameCatalogEditor.QueueSceneSync(this);
+#endif
 
         public LuoLevelDefinition GetNextPlayable(string afterId, LuoProgressStore progress, bool english = false)
         {
@@ -221,6 +231,44 @@ namespace LUO.GameFramework
 #if UNITY_EDITOR
     public static class LuoGameCatalogEditor
     {
+        private static readonly HashSet<LuoGameCatalog> pending = new HashSet<LuoGameCatalog>();
+
+        internal static void QueueSceneSync(LuoGameCatalog catalog)
+        {
+            if (catalog == null || !pending.Add(catalog)) return;
+            EditorApplication.delayCall += () =>
+            {
+                pending.Remove(catalog);
+                if (catalog != null && AssetDatabase.Contains(catalog)) SyncScenes(catalog);
+            };
+        }
+
+        public static void SyncScenes(LuoGameCatalog catalog)
+        {
+            bool changed = false;
+            var buildScenes = EditorBuildSettings.scenes.ToList();
+            bool buildChanged = false;
+            foreach (var level in catalog.GetLevels().Where(l => l.stableId != null &&
+                         l.stableId.StartsWith("render.level.", StringComparison.Ordinal)))
+            {
+                string path = level.sceneAsset != null ? AssetDatabase.GetAssetPath(level.sceneAsset) : string.Empty;
+                var status = string.IsNullOrEmpty(path) ? LuoContentStatus.Unpublished : LuoContentStatus.Published;
+                if (level.scenePath != path || level.status != status)
+                {
+                    level.scenePath = path;
+                    level.status = status;
+                    changed = true;
+                }
+                if (string.IsNullOrEmpty(path)) continue;
+                int index = buildScenes.FindIndex(s => s.path == path);
+                if (index < 0) { buildScenes.Add(new EditorBuildSettingsScene(path, true)); buildChanged = true; }
+                else if (!buildScenes[index].enabled)
+                { buildScenes[index] = new EditorBuildSettingsScene(path, true); buildChanged = true; }
+            }
+            if (buildChanged) EditorBuildSettings.scenes = buildScenes.ToArray();
+            if (changed) EditorUtility.SetDirty(catalog);
+        }
+
         [MenuItem("LUO/Game Framework/Validate Catalog")]
         public static void ValidateAll()
         {

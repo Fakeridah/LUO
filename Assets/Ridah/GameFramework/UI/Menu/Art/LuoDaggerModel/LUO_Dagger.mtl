@@ -1,0 +1,45 @@
+newmtl Spectrum
+Kd 1 1 1
+Ks 0.75 0.75 0.75
+Ns 760
+illum 2
+map_Kd LUO_Iridescent.png
+
+newmtl Blade
+Kd 1 1 1
+Ks 0.75 0.75 0.75
+Ns 710
+illum 2
+map_Kd LUO_Iridescent.png
+
+newmtl Edge
+Kd 1 1 1
+Ks 0.75 0.75 0.75
+Ns 830
+illum 2
+map_Kd LUO_Iridescent.png
+
+newmtl BlackChrome
+Kd 0.045 0.028 0.083
+Ks 0.75 0.75 0.75
+Ns 690
+illum 2
+
+newmtl Anodized
+Kd 0.31 0.18 0.5
+Ks 0.75 0.75 0.75
+Ns 810
+illum 2
+
+newmtl Chrome
+Kd 1 0.88 0.71
+Ks 0.75 0.75 0.75
+Ns 820
+illum 2
+
+newmtl Socket
+Kd 0.013 0.008 0.023
+Ks 0.75 0.75 0.75
+Ns 500
+illum 2
+

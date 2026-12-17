@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1.06
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 2100000, guid: 85eddf9a7afdfb148aebf0f0eee83f88, type: 2}
+  m_SkyboxMaterial: {fileID: 2100000, guid: b91fb27a3430ee744aa373f66c97be8d, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -93,7 +93,7 @@ LightmapSettings:
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
-  m_LightingDataAsset: {fileID: 112000000, guid: 9336dba426dea534b936607022f2ebb9, type: 2}
+  m_LightingDataAsset: {fileID: 112000000, guid: 1e54f2453bc054b49b467f370aa4c507, type: 2}
   m_LightingSettings: {fileID: 4890085278179872738, guid: ea46db4a204c7284485f7012bc123f12, type: 2}
 --- !u!196 &4
 NavMeshSettings:
@@ -1838,6 +1838,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1181410158}
+  - component: {fileID: 1181410159}
   m_Layer: 0
   m_Name: SceneObject
   m_TagString: Untagged
@@ -1867,6 +1868,21 @@ Transform:
   - {fileID: 45246906}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1181410159
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1181410157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f68fa5e756bf5d84382022f269eabad9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LUO.GameFramework.UI.LuoMenuLocalLightmapOverride
+  lightmapIndex: 0
+  colorMap: {fileID: 2800000, guid: 5182e386bb33c514aa3974bdf338b909, type: 3}
+  directionalMap: {fileID: 2800000, guid: c2a612d22a15bde48a991783e5bc7de6, type: 3}
 --- !u!1 &1201954644
 GameObject:
   m_ObjectHideFlags: 0
@@ -4335,7 +4351,7 @@ MeshRenderer:
   m_RenderingLayerMask: 257
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 0b1d7caf434ec4d4e980d48116faf689, type: 2}
+  - {fileID: 2100000, guid: a391d19c554771748955126d08494232, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

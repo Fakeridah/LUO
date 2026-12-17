@@ -7,6 +7,7 @@ namespace GameOptionsUtility.AA
     public class AudioOption : GameOption
     {
         static List<AudioSource> _audio;
+        static readonly Dictionary<EntityId, float> _originalVolumes = new Dictionary<EntityId, float>();
 
         public static void AddAudio(AudioSource audio)
         {
@@ -14,7 +15,10 @@ namespace GameOptionsUtility.AA
                 _audio = new List<AudioSource>();
 
             if (!_audio.Contains(audio))
+            {
                 _audio.Add(audio);
+                _originalVolumes[audio.GetEntityId()] = audio.volume;
+            }
 
             Get<AudioOption>().Apply();
         }
@@ -25,7 +29,13 @@ namespace GameOptionsUtility.AA
                 _audio = new List<AudioSource>();
 
             if (_audio.Contains(audio))
+            {
+                EntityId id = audio.GetEntityId();
+                if (_originalVolumes.TryGetValue(id, out float originalVolume))
+                    audio.volume = originalVolume;
+                _originalVolumes.Remove(id);
                 _audio.Remove(audio);
+            }
         }
 
         public override void Apply()
@@ -33,11 +43,27 @@ namespace GameOptionsUtility.AA
             if (_audio == null)
                 return;
 
-            foreach (var audio in _audio)
+            var graphic = Get<GraphicOption>();
+            for (int i = _audio.Count - 1; i >= 0; i--)
             {
-                audio.volume = Get<GraphicOption>().gameVolume;
-                if (audio.GetComponent<ShootAudioOption>()) audio.volume = Get<GraphicOption>().shootVolume;
-                if (audio.GetComponent<BGMAudioOption>()) audio.volume = Get<GraphicOption>().bgmVolume;
+                var audio = _audio[i];
+                if (audio == null)
+                {
+                    _audio.RemoveAt(i);
+                    continue;
+                }
+
+                EntityId id = audio.GetEntityId();
+                if (!_originalVolumes.TryGetValue(id, out float originalVolume))
+                {
+                    originalVolume = audio.volume;
+                    _originalVolumes[id] = originalVolume;
+                }
+
+                float categoryVolume = 1f;
+                if (audio.GetComponent<ShootAudioOption>()) categoryVolume = graphic.shootVolume;
+                else if (audio.GetComponent<BGMAudioOption>()) categoryVolume = graphic.bgmVolume;
+                audio.volume = originalVolume * categoryVolume;
             }
         }
     }

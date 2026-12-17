@@ -13,6 +13,8 @@
 
 `LZM.UpdateMovement` 每 tick 调用 `GokzPlayerFeatures.RecordMovementTick`；`GokzPlayerFeatures.Update` 处理涂鸦键、竞速时间、提示和 quiet 设置，`FixedUpdate` 处理回放与运动诊断。这些功能并非都处于 `SourceMovementCore` 内，变更角色输入或禁用角色时要追两个更新路径。
 
+`GokzHud.FormatKeys()` 在左右移动输入同时按下时将 A、D 显示为红色，松开任意一侧后恢复白色。左右输入分别来自 `MoveData`，保留同时按下的状态。
+
 ## 独立组件和对应问题入口
 
 | 功能组 | 代码入口 | 与集成层的关系 |
